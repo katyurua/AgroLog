@@ -230,7 +230,7 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                         log.tags.map((t) => '#$t').join(' '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
                         ),
@@ -383,7 +383,7 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           log.tags.map((t) => '#$t').join(' '),
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),

@@ -92,7 +92,7 @@ class NpkBarChartCard extends StatelessWidget {
                   alignment: BarChartAlignment.spaceAround,
                   barTouchData: _monoTouchData(context),
                   titlesData: FlTitlesData(
-                    leftTitles: const AxisTitles(
+                    leftTitles: AxisTitles(
                       sideTitles:
                           SideTitles(
                         showTitles: true,
@@ -240,7 +240,7 @@ class MicroElementsCard extends StatelessWidget {
                     alignment: BarChartAlignment.spaceAround,
                     barTouchData: _monoTouchData(context),
                     titlesData: FlTitlesData(
-                      leftTitles: const AxisTitles(
+                      leftTitles: AxisTitles(
                         sideTitles:
                             SideTitles(
                         showTitles: true,
@@ -345,7 +345,7 @@ class MonthlyTrendBarCard extends StatelessWidget {
                         alignment: BarChartAlignment.spaceAround,
                         barTouchData: _monoTouchData(context),
                         titlesData: FlTitlesData(
-                          leftTitles: const AxisTitles(
+                          leftTitles: AxisTitles(
                             sideTitles:
                                 SideTitles(
                                 showTitles: true,
