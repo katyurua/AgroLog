@@ -6,7 +6,6 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 import '../core/utils/app_logger.dart';
-import '../core/utils/webp_encoder.dart';
 import '../data/db/database_helper.dart';
 
 class ProcessedImageResult {
@@ -27,15 +26,14 @@ class ProcessedImageResult {
   });
 }
 
-/// Non-blocking image downscaling & WebP conversion service.
+/// Non-blocking image downscaling & WebP conversion service using mature third-party libraries:
+/// - Android/iOS/macOS: flutter_image_compress (native libwebp)
+/// - Windows/Linux (and fallback): package:image encodeWebP inside a background Isolate
 class ImageService {
   ImageService._();
 
   static const _uuid = Uuid();
 
-  /// Downscales [sourcePath] to fit within [maxDimension] x [maxDimension],
-  /// encodes as WebP with [quality] (1..100), and saves into the app images directory.
-  /// Runs completely off the UI thread so scrolling/interaction never blocks.
   static Future<ProcessedImageResult> processAndSaveWebp({
     required String sourcePath,
     int maxDimension = 1600,
@@ -45,19 +43,19 @@ class ImageService {
     final imagesDir = await DatabaseHelper.instance.getImagesDir();
     final filename = '${_uuid.v4()}.webp';
     final targetPath = p.join(imagesDir, filename);
+    final safeQuality = quality.clamp(10, 100);
 
     AppLogger.instance.info(
       'ImageService',
-      '开始处理图片: $sourcePath -> maxDim=$maxDimension, quality=$quality',
+      '开始处理图片: $sourcePath -> maxDim=$maxDimension, quality=$safeQuality',
     );
 
-    // Use native flutter_image_compress on Android/iOS/macOS
     if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
       final compressedBytes = await FlutterImageCompress.compressWithFile(
         sourcePath,
         minWidth: maxDimension,
         minHeight: maxDimension,
-        quality: quality.clamp(10, 100),
+        quality: safeQuality,
         format: CompressFormat.webp,
         keepExif: false,
       );
@@ -88,7 +86,7 @@ class ImageService {
       }
     }
 
-    // Desktop (Windows/Linux) or fallback: process in a background Isolate
+    // Desktop (Windows/Linux) or fallback: resize + encodeWebP in background Isolate
     final sourceBytes = await File(sourcePath).readAsBytes();
     final result = await Isolate.run(() {
       final decoded = img.decodeImage(sourceBytes);
@@ -97,7 +95,11 @@ class ImageService {
       }
       final oriented = img.bakeOrientation(decoded);
       final resized = _downscaleIfNeeded(oriented, maxDimension);
-      final webpBytes = PureDartWebpEncoder.encodeRgbaImage(resized);
+      final webpBytes = img.encodeWebP(
+        resized,
+        lossless: false,
+        quality: safeQuality,
+      );
       final hash = sha256.convert(webpBytes).toString();
       return (
         bytes: webpBytes,

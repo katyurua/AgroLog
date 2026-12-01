@@ -100,8 +100,15 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
           Expanded(
             child: filtered.isEmpty
                 ? const Center(child: Text('暂无匹配的图像日志，点击右下角上传记录'))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                : GridView.builder(
+                    padding: const EdgeInsets.all(12),
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 250,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 0.78,
+                    ),
                     itemCount: filtered.length,
                     itemBuilder: (_, idx) {
                       final log = filtered[idx];
@@ -110,100 +117,97 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                       final plantName =
                           log.plantId != null ? plantMap[log.plantId] : null;
                       return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
                         clipBehavior: Clip.antiAlias,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            FutureBuilder<String>(
-                              future: ImageService.resolveLocalImagePath(
-                                  log.imageFilename),
-                              builder: (_, snap) {
-                                if (!snap.hasData) {
-                                  return const SizedBox(
-                                      height: 180,
-                                      child: Center(
-                                          child: CircularProgressIndicator()));
-                                }
-                                final file = File(snap.data!);
-                                if (!file.existsSync()) {
-                                  return const SizedBox(
-                                    height: 140,
-                                    child: Center(
-                                        child: Text('本地图片未下载，请同步 WebDAV 资源')),
-                                  );
-                                }
-                                return InkWell(
-                                  onTap: () => _showFullImage(context, file),
-                                  child: Container(
-                                    width: double.infinity,
-                                    constraints:
-                                        const BoxConstraints(maxHeight: 380),
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerHighest,
-                                    child: Image.file(
-                                      file,
-                                      fit: BoxFit.contain,
+                            Expanded(
+                              child: FutureBuilder<String>(
+                                future: ImageService.resolveLocalImagePath(
+                                    log.imageFilename),
+                                builder: (_, snap) {
+                                  if (!snap.hasData) {
+                                    return const Center(
+                                        child: CircularProgressIndicator());
+                                  }
+                                  final file = File(snap.data!);
+                                  if (!file.existsSync()) {
+                                    return const Center(
+                                      child: Padding(
+                                        padding: EdgeInsets.all(8),
+                                        child: Text('未同步图片',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(fontSize: 12)),
+                                      ),
+                                    );
+                                  }
+                                  return InkWell(
+                                    onTap: () => _showFullImage(context, file),
+                                    child: Container(
+                                      width: double.infinity,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHighest,
+                                      child: Image.file(
+                                        file,
+                                        fit: BoxFit.contain,
+                                      ),
                                     ),
-                                  ),
-                                );
-                              },
+                                  );
+                                },
+                              ),
                             ),
                             Padding(
-                              padding: const EdgeInsets.all(12),
+                              padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
                                     children: [
-                                      Text(
-                                        dateFmt.format(dt),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelLarge,
-                                      ),
-                                      if (plantName != null) ...[
-                                        const SizedBox(width: 8),
-                                        Chip(
-                                          label: Text(plantName,
-                                              style: const TextStyle(
-                                                  fontSize: 11)),
-                                          visualDensity: VisualDensity.compact,
+                                      Expanded(
+                                        child: Text(
+                                          '${dateFmt.format(dt)}${plantName != null ? " · $plantName" : ""}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelMedium,
                                         ),
-                                      ],
-                                      const Spacer(),
-                                      Text(
-                                        'WebP ${log.imageWidth}x${log.imageHeight}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
                                       ),
-                                      IconButton(
-                                        icon: const Icon(Icons.delete_outline,
-                                            size: 20),
-                                        onPressed: () =>
+                                      InkWell(
+                                        onTap: () =>
                                             provider.deletePhotoLog(log.id),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(2),
+                                          child: Icon(Icons.delete_outline,
+                                              size: 16),
+                                        ),
                                       ),
                                     ],
                                   ),
                                   if (log.caption.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Text(log.caption),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      log.caption,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
                                   ],
                                   if (log.tags.isNotEmpty) ...[
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 6,
-                                      children: log.tags
-                                          .map((t) => Chip(
-                                                label: Text('#$t',
-                                                    style: const TextStyle(
-                                                        fontSize: 11)),
-                                                visualDensity:
-                                                    VisualDensity.compact,
-                                              ))
-                                          .toList(),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      log.tags.map((t) => '#$t').join(' '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ),
                                     ),
                                   ],
                                 ],
