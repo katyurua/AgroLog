@@ -38,58 +38,118 @@ class PlantsScreen extends StatelessWidget {
               child: ListView.builder(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(10),
-              itemCount: provider.plants.length,
-              itemBuilder: (context, index) {
-                final plant = provider.plants[index];
-                final safeDate =
-                    provider.activeSafeHarvestDateForPlant(plant.id);
-                final plansCount = provider.carePlans
-                    .where((c) => c.plantId == plant.id && c.enabled)
-                    .length;
+                itemCount: provider.plants.length,
+                itemBuilder: (context, index) {
+                  final plant = provider.plants[index];
+                  final safeDate =
+                      provider.activeSafeHarvestDateForPlant(plant.id);
+                  final plantPlans = provider.carePlans
+                      .where((c) => c.plantId == plant.id && c.enabled)
+                      .toList();
+                  final firstPlan = plantPlans.firstOrNull;
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      child: Text(
-                          plant.name.isNotEmpty ? plant.name[0] : '?'),
-                    ),
-                    title: Row(
-                      children: [
-                        Text(plant.name),
-                        if (plant.variety.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Text('(${plant.variety})',
-                              style: Theme.of(context).textTheme.bodySmall),
-                        ],
-                        if (safeDate != null) ...[
-                          const SizedBox(width: 8),
-                          Chip(
-                            label: Text(
-                                '安全期至 ${dateFmt.format(safeDate)}',
-                                style: const TextStyle(fontSize: 11)),
-                            backgroundColor:
-                                Theme.of(context).colorScheme.errorContainer,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
-                      ],
-                    ),
-                    subtitle: Text(
-                      '${_envLabel(plant.environment)} ${plant.location.isNotEmpty ? "· ${plant.location}" : ""} · 定植 ${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(plant.plantedDate))} (${plant.daysSincePlanted}天) · 打卡方案 $plansCount',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PlantDetailScreen(plantId: plant.id),
+                  return Card(
+                    color: (firstPlan != null && firstPlan.isOverdue)
+                        ? Theme.of(context).colorScheme.errorContainer
+                        : null,
+                    margin: const EdgeInsets.only(bottom: 6),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PlantDetailScreen(plantId: plant.id),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 18,
+                              child: Text(plant.name.isNotEmpty
+                                  ? plant.name[0]
+                                  : '?'),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 6,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(plant.name,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 14)),
+                                      if (plant.variety.isNotEmpty)
+                                        Text('(${plant.variety})',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall),
+                                      if (safeDate != null)
+                                        Chip(
+                                          visualDensity: VisualDensity.compact,
+                                          label: Text(
+                                              '安全期至 ${dateFmt.format(safeDate)}',
+                                              style: const TextStyle(
+                                                  fontSize: 10)),
+                                          backgroundColor: Theme.of(context)
+                                              .colorScheme
+                                              .errorContainer,
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${_envLabel(plant.environment)}${plant.location.isNotEmpty ? " · ${plant.location}" : ""} · 定植 ${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(plant.plantedDate))} (${plant.daysSincePlanted}天)',
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                  if (firstPlan != null) ...[
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '首选方案: ${firstPlan.title} (${firstPlan.progressSummary}${firstPlan.isOverdue ? " · 已过期" : ""})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            if (firstPlan != null) ...[
+                              const SizedBox(width: 8),
+                              FilledButton.tonal(
+                                onPressed: () async {
+                                  await provider.executeCarePlan(firstPlan);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                          content: Text(
+                                              '已打卡: ${plant.name} - ${firstPlan.title}')),
+                                    );
+                                  }
+                                },
+                                child: const Text('打卡'),
+                              ),
+                            ],
+                            const SizedBox(width: 4),
+                            const Icon(Icons.chevron_right, size: 18),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showPlantDialog(context),
         icon: const Icon(Icons.add),
@@ -306,15 +366,18 @@ class PlantDetailScreen extends StatelessWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(10),
         children: [
           if (safeDate != null)
-            Card(
-              color: Theme.of(context).colorScheme.errorContainer,
-              child: ListTile(
-                leading: const Icon(Icons.warning_amber_rounded),
-                title: const Text('当前处于安全间隔期 (PHI)'),
-                subtitle: Text('建议 ${dateFmt.format(safeDate)} 后采收'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: ListTile(
+                  leading: const Icon(Icons.warning_amber_rounded),
+                  title: const Text('当前处于安全间隔期 (PHI)'),
+                  subtitle: Text('建议 ${dateFmt.format(safeDate)} 后采收'),
+                ),
               ),
             ),
           Wrap(
@@ -323,7 +386,7 @@ class PlantDetailScreen extends StatelessWidget {
             children: [
               FilledButton.icon(
                 onPressed: () => _showCarePlanDialog(context, plant),
-                icon: const Icon(Icons.event_repeat),
+                icon: const Icon(Icons.event_repeat, size: 18),
                 label: const Text('新建打卡方案'),
               ),
               OutlinedButton.icon(
@@ -332,55 +395,92 @@ class PlantDetailScreen extends StatelessWidget {
                   builder: (_) =>
                       ManualApplicationDialog(initialPlantId: plant.id),
                 ),
-                icon: const Icon(Icons.edit_note),
+                icon: const Icon(Icons.edit_note, size: 18),
                 label: const Text('手动记录肥/药'),
               ),
               OutlinedButton.icon(
                 onPressed: () => _showHarvestDialog(context, plant),
-                icon: const Icon(Icons.shopping_basket_outlined),
+                icon: const Icon(Icons.shopping_basket_outlined, size: 18),
                 label: const Text('记录采收'),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Text('打卡方案 (${plans.length})',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text('打卡方案 (${plans.length})',
+                  style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(width: 8),
+              Text('点击方案可编辑 · 拖动左侧图标排序（第1位显示在植物卡片）',
+                  style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+          const SizedBox(height: 6),
           if (plans.isEmpty)
             const Card(
               child: Padding(
-                padding: EdgeInsets.all(14),
+                padding: EdgeInsets.all(12),
                 child: Text('暂无打卡方案，点击上方「新建打卡方案」即可一键记录施肥/用药。'),
               ),
             )
           else
-            ...plans.map((plan) => Card(
-                  margin: const EdgeInsets.only(bottom: 8),
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              itemCount: plans.length,
+              onReorder: (oldIndex, newIndex) async {
+                final list = List<CarePlan>.from(plans);
+                if (newIndex > oldIndex) newIndex -= 1;
+                final moved = list.removeAt(oldIndex);
+                list.insert(newIndex, moved);
+                await provider.reorderCarePlans(list);
+              },
+              itemBuilder: (_, idx) {
+                final plan = plans[idx];
+                final overdue = plan.isOverdue;
+                final deadlineStr = plan.deadlineAt != null
+                    ? ' · 截止 ${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(plan.deadlineAt!))}'
+                    : '';
+                return Card(
+                  key: ValueKey(plan.id),
+                  color: overdue
+                      ? Theme.of(context).colorScheme.errorContainer
+                      : null,
+                  margin: const EdgeInsets.only(bottom: 6),
                   child: ListTile(
-                    title: Text(plan.title),
+                    onTap: () =>
+                        _showCarePlanDialog(context, plant, existing: plan),
+                    leading: ReorderableDragStartListener(
+                      index: idx,
+                      child: const Icon(Icons.drag_handle),
+                    ),
+                    title: Text(
+                        '${idx == 0 ? "★ " : ""}${plan.title}${plan.isCompleted ? " (已完成)" : ""}'),
                     subtitle: Text(
-                      '${plan.inputNameSnapshot} · ${plan.dosageAmount} ${plan.dosageUnit} · 每 ${plan.intervalDays} 天'
-                      '${plan.lastExecutedAt != null ? " · 上次 ${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(plan.lastExecutedAt!))}" : ""}',
+                      '${plan.inputNameSnapshot} · ${plan.dosageAmount} ${plan.dosageUnit} · ${plan.progressSummary}$deadlineStr${overdue ? " · 已过期" : ""}',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         FilledButton.tonal(
                           onPressed: () => provider.executeCarePlan(plan),
-                          child: const Text('一键打卡'),
+                          child: const Text('打卡'),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete_outline),
+                          icon: const Icon(Icons.delete_outline, size: 18),
                           onPressed: () => provider.deleteCarePlan(plan.id),
                         ),
                       ],
                     ),
                   ),
-                )),
-          const SizedBox(height: 16),
+                );
+              },
+            ),
+          const SizedBox(height: 12),
           Text('施肥与用药记录 (${logs.length})',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+              style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
           ...logs.take(30).map((log) => Card(
                 margin: const EdgeInsets.only(bottom: 6),
                 child: ListTile(
@@ -394,24 +494,25 @@ class PlantDetailScreen extends StatelessWidget {
                     '${log.source == "check_in" ? "打卡" : "手动"}',
                   ),
                   trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, size: 20),
+                    icon: const Icon(Icons.delete_outline, size: 18),
                     onPressed: () => provider.deleteApplicationLog(log.id),
                   ),
                 ),
               )),
           if (harvests.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Text('采收记录 (${harvests.length})',
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
+                style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 6),
             ...harvests.map((h) => Card(
+                  margin: const EdgeInsets.only(bottom: 6),
                   child: ListTile(
                     leading: const Icon(Icons.inventory_2_outlined),
                     title: Text('${h.quantity} ${h.unit} (等级 ${h.qualityGrade})'),
                     subtitle: Text(dateFmt.format(
                         DateTime.fromMillisecondsSinceEpoch(h.harvestedAt))),
                     trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 20),
+                      icon: const Icon(Icons.delete_outline, size: 18),
                       onPressed: () => provider.deleteHarvestLog(h.id),
                     ),
                   ),
@@ -422,17 +523,34 @@ class PlantDetailScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _showCarePlanDialog(BuildContext context, Plant plant) async {
+  Future<void> _showCarePlanDialog(
+    BuildContext context,
+    Plant plant, {
+    CarePlan? existing,
+  }) async {
     final provider = context.read<AgroProvider>();
-    final titleCtrl = TextEditingController();
-    final amountCtrl = TextEditingController(text: '10');
-    final waterCtrl = TextEditingController(text: '10');
-    final intervalCtrl = TextEditingController(text: '7');
-    String inputType = 'macro_fertilizer';
-    String? inputId = provider.macroFertilizers.isNotEmpty
-        ? provider.macroFertilizers.first.id
-        : null;
-    String unit = 'g';
+    final titleCtrl = TextEditingController(text: existing?.title ?? '');
+    final amountCtrl = TextEditingController(
+        text: (existing?.dosageAmount ?? 10).toString());
+    final waterCtrl = TextEditingController(
+        text: (existing?.waterVolumeLiters ?? 10).toString());
+    final intervalCtrl = TextEditingController(
+        text: (existing?.intervalDays ?? 7).toString());
+    final targetAmtCtrl = TextEditingController(
+        text: (existing?.targetTotalAmount ?? 100).toString());
+    final targetCntCtrl = TextEditingController(
+        text: (existing?.targetCount ?? 5).toString());
+
+    String inputType = existing?.inputType ?? 'macro_fertilizer';
+    String? inputId = existing?.inputId ??
+        (provider.macroFertilizers.isNotEmpty
+            ? provider.macroFertilizers.first.id
+            : null);
+    String unit = existing?.dosageUnit ?? 'g';
+    String planMode = existing?.planMode ?? 'interval';
+    DateTime deadline = existing?.deadlineAt != null
+        ? DateTime.fromMillisecondsSinceEpoch(existing!.deadlineAt!)
+        : DateTime.now().add(const Duration(days: 30));
 
     await showDialog(
       context: context,
@@ -452,10 +570,16 @@ class PlantDetailScreen extends StatelessWidget {
                 .map((e) => DropdownMenuItem(value: e.id, child: Text(e.name)))
                 .toList(),
           };
+          final safeInputId = items.any((i) => i.value == inputId)
+              ? inputId
+              : (items.isNotEmpty ? items.first.value : null);
+
           return AlertDialog(
-            title: Text('为 ${plant.name} 新建打卡方案'),
+            title: Text(existing == null
+                ? '为 ${plant.name} 新建打卡方案'
+                : '编辑打卡方案'),
             content: SizedBox(
-              width: 400,
+              width: 420,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -496,7 +620,7 @@ class PlantDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
-                      value: inputId,
+                      value: safeInputId,
                       decoration: const InputDecoration(labelText: '选择产品'),
                       items: items,
                       onChanged: (v) => setState(() => inputId = v),
@@ -509,7 +633,8 @@ class PlantDetailScreen extends StatelessWidget {
                             keyboardType:
                                 const TextInputType.numberWithOptions(
                                     decimal: true),
-                            decoration: const InputDecoration(labelText: '用量/倍率'),
+                            decoration:
+                                const InputDecoration(labelText: '单次用量/倍率'),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -538,11 +663,63 @@ class PlantDetailScreen extends StatelessWidget {
                         decoration:
                             const InputDecoration(labelText: '默认兑水量 (L)'),
                       ),
-                    TextField(
-                      controller: intervalCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: '打卡间隔 (天)'),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: planMode,
+                      decoration: const InputDecoration(labelText: '打卡模式'),
+                      items: const [
+                        DropdownMenuItem(
+                            value: 'interval', child: Text('间隔模式 (每N天打卡)')),
+                        DropdownMenuItem(
+                            value: 'target_amount',
+                            child: Text('总量 + 截止日期模式')),
+                        DropdownMenuItem(
+                            value: 'target_count', child: Text('次数 + 截止日期模式')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setState(() => planMode = v);
+                      },
                     ),
+                    if (planMode == 'interval')
+                      TextField(
+                        controller: intervalCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration:
+                            const InputDecoration(labelText: '打卡间隔 (天)'),
+                      )
+                    else ...[
+                      if (planMode == 'target_amount')
+                        TextField(
+                          controller: targetAmtCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          decoration: InputDecoration(
+                              labelText: '目标总用量 ($unit)'),
+                        )
+                      else
+                        TextField(
+                          controller: targetCntCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration:
+                              const InputDecoration(labelText: '目标打卡次数'),
+                        ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('截止日期'),
+                        subtitle:
+                            Text(DateFormat('yyyy-MM-dd').format(deadline)),
+                        trailing: const Icon(Icons.calendar_today),
+                        onTap: () async {
+                          final d = await showDatePicker(
+                            context: ctx,
+                            initialDate: deadline,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(2100),
+                          );
+                          if (d != null) setState(() => deadline = d);
+                        },
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -552,7 +729,7 @@ class PlantDetailScreen extends StatelessWidget {
                   onPressed: () => Navigator.pop(ctx),
                   child: const Text('取消')),
               FilledButton(
-                onPressed: inputId == null
+                onPressed: safeInputId == null
                     ? null
                     : () async {
                         final title = titleCtrl.text.trim();
@@ -560,28 +737,40 @@ class PlantDetailScreen extends StatelessWidget {
                         String snap = '';
                         if (inputType == 'macro_fertilizer') {
                           snap = provider.macroFertilizers
-                              .firstWhere((e) => e.id == inputId)
-                              .name;
+                                  .where((e) => e.id == safeInputId)
+                                  .firstOrNull
+                                  ?.name ??
+                              '';
                         } else if (inputType == 'micro_fertilizer') {
                           snap = provider.microFertilizers
-                              .firstWhere((e) => e.id == inputId)
-                              .name;
+                                  .where((e) => e.id == safeInputId)
+                                  .firstOrNull
+                                  ?.name ??
+                              '';
                         } else if (inputType == 'growth_regulator') {
                           snap = provider.growthRegulators
-                              .firstWhere((e) => e.id == inputId)
-                              .name;
+                                  .where((e) => e.id == safeInputId)
+                                  .firstOrNull
+                                  ?.name ??
+                              '';
                         } else {
                           snap = provider.pesticides
-                              .firstWhere((e) => e.id == inputId)
-                              .name;
+                                  .where((e) => e.id == safeInputId)
+                                  .firstOrNull
+                                  ?.name ??
+                              '';
                         }
                         final now = provider.repo.nowMs();
+                        final defaultSort = existing?.sortOrder ??
+                            provider.carePlans
+                                .where((c) => c.plantId == plant.id)
+                                .length;
                         await provider.saveCarePlan(CarePlan(
-                          id: provider.repo.newId(),
+                          id: existing?.id ?? provider.repo.newId(),
                           plantId: plant.id,
                           title: title,
                           inputType: inputType,
-                          inputId: inputId!,
+                          inputId: safeInputId,
                           inputNameSnapshot: snap,
                           dosageAmount:
                               double.tryParse(amountCtrl.text.trim()) ?? 10,
@@ -589,14 +778,29 @@ class PlantDetailScreen extends StatelessWidget {
                           waterVolumeLiters: (unit == 'ratio' || unit == 'ppm')
                               ? double.tryParse(waterCtrl.text.trim())
                               : null,
+                          planMode: planMode,
                           intervalDays:
                               int.tryParse(intervalCtrl.text.trim()) ?? 7,
-                          createdAt: now,
+                          targetTotalAmount: planMode == 'target_amount'
+                              ? double.tryParse(targetAmtCtrl.text.trim())
+                              : null,
+                          completedAmount: existing?.completedAmount ?? 0.0,
+                          targetCount: planMode == 'target_count'
+                              ? int.tryParse(targetCntCtrl.text.trim())
+                              : null,
+                          completedCount: existing?.completedCount ?? 0,
+                          deadlineAt: planMode == 'interval'
+                              ? null
+                              : deadline.millisecondsSinceEpoch,
+                          sortOrder: defaultSort,
+                          lastExecutedAt: existing?.lastExecutedAt,
+                          enabled: existing?.enabled ?? true,
+                          createdAt: existing?.createdAt ?? now,
                           updatedAt: now,
                         ));
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
-                child: const Text('创建方案'),
+                child: Text(existing == null ? '创建方案' : '保存修改'),
               ),
             ],
           );

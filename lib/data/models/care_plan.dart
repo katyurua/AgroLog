@@ -1,6 +1,10 @@
 import 'sync_entity.dart';
 
 /// 植物打卡方案 (Care Plan for quick one-tap check-in)
+/// Supports 3 modes:
+/// - 'interval': recurring every N days
+/// - 'target_amount': target total amount + deadline
+/// - 'target_count': target total count + deadline
 class CarePlan implements SyncEntity {
   @override
   final String id;
@@ -8,12 +12,19 @@ class CarePlan implements SyncEntity {
   final String title;
   final String inputType; // 'macro_fertilizer' | 'micro_fertilizer' | 'growth_regulator' | 'pesticide'
   final String inputId;
-  final String inputNameSnapshot; // 冗余名称，便于快速展示
-  final double dosageAmount; // 预设用量/倍率/ppm
+  final String inputNameSnapshot;
+  final double dosageAmount;
   final String dosageUnit; // 'g' | 'kg' | 'ml' | 'L' | 'ratio' | 'ppm'
-  final double? waterVolumeLiters; // 兑水量 (L)，使用倍率或 ppm 时必填/参考
-  final int intervalDays; // 打卡周期 (天)，如每 7 天一次
-  final int? lastExecutedAt; // 上次打卡时间 (UTC epoch ms)
+  final double? waterVolumeLiters;
+  final String planMode; // 'interval' | 'target_amount' | 'target_count'
+  final int intervalDays;
+  final double? targetTotalAmount;
+  final double completedAmount;
+  final int? targetCount;
+  final int completedCount;
+  final int? deadlineAt; // UTC epoch ms
+  final int sortOrder;
+  final int? lastExecutedAt; // UTC epoch ms
   final bool enabled;
   final String notes;
   @override
@@ -33,7 +44,14 @@ class CarePlan implements SyncEntity {
     required this.dosageAmount,
     required this.dosageUnit,
     this.waterVolumeLiters,
+    this.planMode = 'interval',
     this.intervalDays = 7,
+    this.targetTotalAmount,
+    this.completedAmount = 0.0,
+    this.targetCount,
+    this.completedCount = 0,
+    this.deadlineAt,
+    this.sortOrder = 0,
     this.lastExecutedAt,
     this.enabled = true,
     this.notes = '',
@@ -45,17 +63,51 @@ class CarePlan implements SyncEntity {
   @override
   String get syncType => 'care_plan';
 
+  bool get isCompleted {
+    if (planMode == 'target_amount') {
+      return targetTotalAmount != null && completedAmount >= targetTotalAmount!;
+    }
+    if (planMode == 'target_count') {
+      return targetCount != null && completedCount >= targetCount!;
+    }
+    return false;
+  }
+
+  bool get isOverdue {
+    if (!enabled || isCompleted || deadlineAt == null) return false;
+    if (planMode != 'target_amount' && planMode != 'target_count') return false;
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+    return deadlineAt! < todayStart;
+  }
+
   DateTime? get nextDueDate {
-    if (!enabled) return null;
+    if (!enabled || planMode != 'interval') return null;
     if (lastExecutedAt == null) return DateTime.now();
     return DateTime.fromMillisecondsSinceEpoch(lastExecutedAt!)
         .add(Duration(days: intervalDays));
   }
 
   bool get isDueNow {
+    if (!enabled) return false;
+    if (planMode == 'target_amount' || planMode == 'target_count') {
+      return !isCompleted;
+    }
     final due = nextDueDate;
     if (due == null) return false;
     return !due.isAfter(DateTime.now());
+  }
+
+  String get progressSummary {
+    switch (planMode) {
+      case 'target_amount':
+        final target = targetTotalAmount?.toStringAsFixed(1) ?? '-';
+        return '总量 ${completedAmount.toStringAsFixed(1)}/$target $dosageUnit';
+      case 'target_count':
+        return '次数 $completedCount/${targetCount ?? '-'} 次';
+      default:
+        return '每 $intervalDays 天';
+    }
   }
 
   CarePlan copyWith({
@@ -67,7 +119,14 @@ class CarePlan implements SyncEntity {
     double? dosageAmount,
     String? dosageUnit,
     double? waterVolumeLiters,
+    String? planMode,
     int? intervalDays,
+    double? targetTotalAmount,
+    double? completedAmount,
+    int? targetCount,
+    int? completedCount,
+    int? deadlineAt,
+    int? sortOrder,
     int? lastExecutedAt,
     bool? enabled,
     String? notes,
@@ -84,7 +143,14 @@ class CarePlan implements SyncEntity {
       dosageAmount: dosageAmount ?? this.dosageAmount,
       dosageUnit: dosageUnit ?? this.dosageUnit,
       waterVolumeLiters: waterVolumeLiters ?? this.waterVolumeLiters,
+      planMode: planMode ?? this.planMode,
       intervalDays: intervalDays ?? this.intervalDays,
+      targetTotalAmount: targetTotalAmount ?? this.targetTotalAmount,
+      completedAmount: completedAmount ?? this.completedAmount,
+      targetCount: targetCount ?? this.targetCount,
+      completedCount: completedCount ?? this.completedCount,
+      deadlineAt: deadlineAt ?? this.deadlineAt,
+      sortOrder: sortOrder ?? this.sortOrder,
       lastExecutedAt: lastExecutedAt ?? this.lastExecutedAt,
       enabled: enabled ?? this.enabled,
       notes: notes ?? this.notes,
@@ -104,7 +170,14 @@ class CarePlan implements SyncEntity {
         'dosage_amount': dosageAmount,
         'dosage_unit': dosageUnit,
         'water_volume_liters': waterVolumeLiters,
+        'plan_mode': planMode,
         'interval_days': intervalDays,
+        'target_total_amount': targetTotalAmount,
+        'completed_amount': completedAmount,
+        'target_count': targetCount,
+        'completed_count': completedCount,
+        'deadline_at': deadlineAt,
+        'sort_order': sortOrder,
         'last_executed_at': lastExecutedAt,
         'enabled': enabled ? 1 : 0,
         'notes': notes,
@@ -124,7 +197,14 @@ class CarePlan implements SyncEntity {
       dosageAmount: (map['dosage_amount'] as num).toDouble(),
       dosageUnit: map['dosage_unit'] as String,
       waterVolumeLiters: (map['water_volume_liters'] as num?)?.toDouble(),
+      planMode: map['plan_mode'] as String? ?? 'interval',
       intervalDays: map['interval_days'] as int? ?? 7,
+      targetTotalAmount: (map['target_total_amount'] as num?)?.toDouble(),
+      completedAmount: (map['completed_amount'] as num?)?.toDouble() ?? 0.0,
+      targetCount: map['target_count'] as int?,
+      completedCount: map['completed_count'] as int? ?? 0,
+      deadlineAt: map['deadline_at'] as int?,
+      sortOrder: map['sort_order'] as int? ?? 0,
       lastExecutedAt: map['last_executed_at'] as int?,
       enabled: (map['enabled'] as int? ?? 1) == 1,
       notes: map['notes'] as String? ?? '',

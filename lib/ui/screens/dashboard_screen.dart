@@ -127,14 +127,23 @@ class DashboardScreen extends StatelessWidget {
           else
             ...duePlans.map((plan) {
               final plantName = plantMap[plan.plantId]?.name ?? '未知植物';
+              final overdue = plan.isOverdue;
+              final deadlineText = plan.deadlineAt != null
+                  ? ' · 截止 ${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(plan.deadlineAt!))}'
+                  : '';
               return Card(
+                color: overdue ? Theme.of(context).colorScheme.errorContainer : null,
                 margin: const EdgeInsets.only(bottom: 6),
                 child: ListTile(
-                  leading: const Icon(Icons.notifications_active_outlined,
-                      size: 20),
+                  leading: Icon(
+                    overdue
+                        ? Icons.warning_amber_rounded
+                        : Icons.notifications_active_outlined,
+                    size: 20,
+                  ),
                   title: Text('$plantName · ${plan.title}'),
                   subtitle: Text(
-                      '${plan.inputNameSnapshot} | ${plan.dosageAmount} ${plan.dosageUnit} | 每 ${plan.intervalDays} 天'),
+                      '${plan.inputNameSnapshot} | ${plan.dosageAmount} ${plan.dosageUnit} | ${plan.progressSummary}$deadlineText${overdue ? " (已过期)" : ""}'),
                   trailing: FilledButton.tonal(
                     onPressed: () async {
                       await provider.executeCarePlan(plan);

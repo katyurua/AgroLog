@@ -340,6 +340,16 @@ class AgroProvider extends ChangeNotifier {
     _scheduleAutoSync();
   }
 
+  Future<void> reorderCarePlans(List<CarePlan> ordered) async {
+    final now = repo.nowMs();
+    for (int i = 0; i < ordered.length; i++) {
+      final updated = ordered[i].copyWith(sortOrder: i, updatedAt: now);
+      await repo.saveCarePlan(updated);
+    }
+    await refreshAll();
+    _scheduleAutoSync();
+  }
+
   Future<void> deleteCarePlan(String id) async {
     await repo.deleteCarePlan(id);
     await refreshAll();
@@ -361,6 +371,8 @@ class AgroProvider extends ChangeNotifier {
       notes: '打卡方案: ${plan.title}',
     );
     await repo.saveCarePlan(plan.copyWith(
+      completedAmount: plan.completedAmount + plan.dosageAmount,
+      completedCount: plan.completedCount + 1,
       lastExecutedAt: nowDt.millisecondsSinceEpoch,
       updatedAt: repo.nowMs(),
     ));

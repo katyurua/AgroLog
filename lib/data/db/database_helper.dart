@@ -90,12 +90,26 @@ class DatabaseHelper {
     AppLogger.instance.info('Database', '打开 SQLite: $dbPath');
     return openDatabase(
       dbPath,
-      version: 1,
+      version: 2,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = OFF');
       },
     );
+  }
+
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute("ALTER TABLE care_plans ADD COLUMN plan_mode TEXT NOT NULL DEFAULT 'interval'");
+      await db.execute("ALTER TABLE care_plans ADD COLUMN target_total_amount REAL");
+      await db.execute("ALTER TABLE care_plans ADD COLUMN completed_amount REAL NOT NULL DEFAULT 0");
+      await db.execute("ALTER TABLE care_plans ADD COLUMN target_count INTEGER");
+      await db.execute("ALTER TABLE care_plans ADD COLUMN completed_count INTEGER NOT NULL DEFAULT 0");
+      await db.execute("ALTER TABLE care_plans ADD COLUMN deadline_at INTEGER");
+      await db.execute("ALTER TABLE care_plans ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0");
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -205,7 +219,14 @@ class DatabaseHelper {
         dosage_amount REAL NOT NULL,
         dosage_unit TEXT NOT NULL,
         water_volume_liters REAL,
+        plan_mode TEXT NOT NULL DEFAULT 'interval',
         interval_days INTEGER NOT NULL DEFAULT 7,
+        target_total_amount REAL,
+        completed_amount REAL NOT NULL DEFAULT 0,
+        target_count INTEGER,
+        completed_count INTEGER NOT NULL DEFAULT 0,
+        deadline_at INTEGER,
+        sort_order INTEGER NOT NULL DEFAULT 0,
         last_executed_at INTEGER,
         enabled INTEGER NOT NULL DEFAULT 1,
         notes TEXT NOT NULL DEFAULT '',

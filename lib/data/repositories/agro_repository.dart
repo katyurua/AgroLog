@@ -194,7 +194,7 @@ class AgroRepository {
           ? 'deleted_at IS NULL AND plant_id = ?'
           : 'deleted_at IS NULL',
       whereArgs: plantId != null ? [plantId] : null,
-      orderBy: 'updated_at DESC',
+      orderBy: 'sort_order ASC, updated_at DESC',
     );
     return rows.map(CarePlan.fromDbMap).toList();
   }
