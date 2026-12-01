@@ -1,0 +1,526 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import '../core/utils/nutrient_calculator.dart';
+import '../data/db/database_helper.dart';
+import '../data/models/application_log.dart';
+import '../data/models/care_plan.dart';
+import '../data/models/growth_regulator.dart';
+import '../data/models/harvest_log.dart';
+import '../data/models/macro_fertilizer.dart';
+import '../data/models/micro_fertilizer.dart';
+import '../data/models/pesticide.dart';
+import '../data/models/photo_log.dart';
+import '../data/models/plant.dart';
+import '../data/repositories/agro_repository.dart';
+import '../services/image_service.dart';
+import '../services/webdav/sync_engine.dart';
+import '../services/webdav/webdav_client.dart';
+import '../services/webdav/webdav_server.dart';
+
+class AgroProvider extends ChangeNotifier {
+  final AgroRepository repo;
+  final LocalWebDavServer webDavServer = LocalWebDavServer();
+
+  bool isLoading = true;
+  bool isSyncing = false;
+  int pendingImageTasks = 0;
+  String syncStatusMessage = '';
+  DateTime? lastSyncTime;
+
+  List<MacroFertilizer> macroFertilizers = [];
+  List<MicroFertilizer> microFertilizers = [];
+  List<GrowthRegulator> growthRegulators = [];
+  List<Pesticide> pesticides = [];
+  List<Plant> plants = [];
+  List<CarePlan> carePlans = [];
+  List<ApplicationLog> applicationLogs = [];
+  List<PhotoLog> photoLogs = [];
+  List<HarvestLog> harvestLogs = [];
+
+  // Analytics state
+  String? selectedAnalyticsPlantId; // null = 全部植物, default = 最近施肥作物
+  late DateTime chartStartDate;
+  late DateTime chartEndDate;
+  NutrientSummary currentNutrientSummary = const NutrientSummary();
+
+  // Image settings
+  int imageMaxDimension = 1600;
+  int imageQuality = 80;
+
+  // WebDAV Client settings
+  String webdavUrl = '';
+  String webdavUser = '';
+  String webdavPass = '';
+
+  // PC WebDAV Server settings
+  bool serverEnabled = false;
+  int serverPort = 8080;
+  String serverUser = '';
+  String serverPass = '';
+  List<String> localIps = [];
+
+  AgroProvider({AgroRepository? repository})
+      : repo = repository ?? AgroRepository() {
+    final now = DateTime.now();
+    chartStartDate = DateTime(now.year, 1, 1);
+    chartEndDate = now;
+  }
+
+  bool get isDesktop =>
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
+  Future<void> initialize() async {
+    isLoading = true;
+    notifyListeners();
+
+    await _loadSettings();
+    await refreshAll();
+
+    // Default analytics plant to most recently fertilized plant
+    final recentPlantId = await repo.getMostRecentlyFertilizedPlantId();
+    if (recentPlantId != null &&
+        plants.any((p) => p.id == recentPlantId)) {
+      selectedAnalyticsPlantId = recentPlantId;
+    } else if (plants.isNotEmpty) {
+      selectedAnalyticsPlantId = plants.first.id;
+    }
+    await refreshAnalytics();
+
+    if (isDesktop) {
+      localIps = await LocalWebDavServer.getLocalIpAddresses();
+      if (serverEnabled) {
+        await startWebDavServer();
+      }
+    }
+
+    isLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> _loadSettings() async {
+    final now = DateTime.now();
+    final startStr = await repo.getSetting('chart_start_date');
+    final endStr = await repo.getSetting('chart_end_date');
+    chartStartDate = startStr != null
+        ? DateTime.fromMillisecondsSinceEpoch(int.parse(startStr))
+        : DateTime(now.year, 1, 1);
+    chartEndDate = endStr != null
+        ? DateTime.fromMillisecondsSinceEpoch(int.parse(endStr))
+        : now;
+
+    imageMaxDimension =
+        int.tryParse(await repo.getSetting('image_max_dim') ?? '') ?? 1600;
+    imageQuality =
+        int.tryParse(await repo.getSetting('image_quality') ?? '') ?? 80;
+
+    webdavUrl = await repo.getSetting('webdav_url') ?? '';
+    webdavUser = await repo.getSetting('webdav_user') ?? '';
+    webdavPass = await repo.getSetting('webdav_pass') ?? '';
+
+    serverEnabled = (await repo.getSetting('server_enabled')) == 'true';
+    serverPort =
+        int.tryParse(await repo.getSetting('server_port') ?? '') ?? 8080;
+    serverUser = await repo.getSetting('server_user') ?? '';
+    serverPass = await repo.getSetting('server_pass') ?? '';
+
+    final lastSyncStr = await repo.getSetting('last_sync_time');
+    if (lastSyncStr != null) {
+      final ms = int.tryParse(lastSyncStr);
+      if (ms != null) lastSyncTime = DateTime.fromMillisecondsSinceEpoch(ms);
+    }
+  }
+
+  Future<void> refreshAll() async {
+    macroFertilizers = await repo.getMacroFertilizers();
+    microFertilizers = await repo.getMicroFertilizers();
+    growthRegulators = await repo.getGrowthRegulators();
+    pesticides = await repo.getPesticides();
+    plants = await repo.getPlants();
+    carePlans = await repo.getCarePlans();
+    applicationLogs = await repo.getApplicationLogs();
+    photoLogs = await repo.getPhotoLogs();
+    harvestLogs = await repo.getHarvestLogs();
+    notifyListeners();
+  }
+
+  // ---------------- Analytics ----------------
+
+  Future<void> setAnalyticsPlant(String? plantId) async {
+    selectedAnalyticsPlantId = plantId;
+    await refreshAnalytics();
+  }
+
+  Future<void> setAnalyticsDateRange(DateTime start, DateTime end) async {
+    chartStartDate = start;
+    chartEndDate = end;
+    await repo.setSetting(
+        'chart_start_date', start.millisecondsSinceEpoch.toString());
+    await repo.setSetting(
+        'chart_end_date', end.millisecondsSinceEpoch.toString());
+    await refreshAnalytics();
+  }
+
+  Future<void> resetAnalyticsDateRangeToYtd() async {
+    final now = DateTime.now();
+    chartStartDate = DateTime(now.year, 1, 1);
+    chartEndDate = now;
+    await repo.removeSetting('chart_start_date');
+    await repo.removeSetting('chart_end_date');
+    await refreshAnalytics();
+  }
+
+  Future<void> refreshAnalytics() async {
+    currentNutrientSummary = await repo.computeNutrientSummary(
+      plantId: selectedAnalyticsPlantId,
+      startDate: chartStartDate,
+      endDate: chartEndDate,
+    );
+    notifyListeners();
+  }
+
+  // ---------------- Inputs CRUD ----------------
+
+  Future<void> saveMacroFertilizer(MacroFertilizer item) async {
+    await repo.saveMacroFertilizer(item);
+    await refreshAll();
+    await refreshAnalytics();
+  }
+
+  Future<void> deleteMacroFertilizer(String id) async {
+    await repo.deleteMacroFertilizer(id);
+    await refreshAll();
+  }
+
+  Future<void> saveMicroFertilizer(MicroFertilizer item) async {
+    await repo.saveMicroFertilizer(item);
+    await refreshAll();
+    await refreshAnalytics();
+  }
+
+  Future<void> deleteMicroFertilizer(String id) async {
+    await repo.deleteMicroFertilizer(id);
+    await refreshAll();
+  }
+
+  Future<void> saveGrowthRegulator(GrowthRegulator item) async {
+    await repo.saveGrowthRegulator(item);
+    await refreshAll();
+  }
+
+  Future<void> deleteGrowthRegulator(String id) async {
+    await repo.deleteGrowthRegulator(id);
+    await refreshAll();
+  }
+
+  Future<void> savePesticide(Pesticide item) async {
+    await repo.savePesticide(item);
+    await refreshAll();
+  }
+
+  Future<void> deletePesticide(String id) async {
+    await repo.deletePesticide(id);
+    await refreshAll();
+  }
+
+  // ---------------- Plants & Care Plans ----------------
+
+  Future<void> savePlant(Plant item) async {
+    await repo.savePlant(item);
+    await refreshAll();
+  }
+
+  Future<void> deletePlant(String id) async {
+    await repo.deletePlant(id);
+    await refreshAll();
+  }
+
+  Future<void> saveCarePlan(CarePlan plan) async {
+    await repo.saveCarePlan(plan);
+    await refreshAll();
+  }
+
+  Future<void> deleteCarePlan(String id) async {
+    await repo.deleteCarePlan(id);
+    await refreshAll();
+  }
+
+  /// One-tap check-in from a CarePlan.
+  Future<void> executeCarePlan(CarePlan plan, {DateTime? executedAt}) async {
+    final nowDt = executedAt ?? DateTime.now();
+    await recordApplication(
+      plantId: plan.plantId,
+      carePlanId: plan.id,
+      inputType: plan.inputType,
+      inputId: plan.inputId,
+      amount: plan.dosageAmount,
+      unit: plan.dosageUnit,
+      waterVolumeLiters: plan.waterVolumeLiters,
+      appliedAt: nowDt,
+      source: 'check_in',
+      notes: '打卡方案: ${plan.title}',
+    );
+    await repo.saveCarePlan(plan.copyWith(
+      lastExecutedAt: nowDt.millisecondsSinceEpoch,
+      updatedAt: repo.nowMs(),
+    ));
+    await refreshAll();
+  }
+
+  /// Manual or check-in application recording with exact mass & PHI computation.
+  Future<void> recordApplication({
+    required String plantId,
+    String? carePlanId,
+    required String inputType,
+    required String inputId,
+    required double amount,
+    required String unit,
+    double? waterVolumeLiters,
+    required DateTime appliedAt,
+    String source = 'manual',
+    String notes = '',
+  }) async {
+    String nameSnapshot = '';
+    double density = 1.0;
+    int? phiDays;
+
+    switch (inputType) {
+      case 'macro_fertilizer':
+        final f = macroFertilizers.where((e) => e.id == inputId).firstOrNull;
+        nameSnapshot = f?.name ?? '未知大量元素肥';
+        density = f?.densityGPerMl ?? 1.0;
+        break;
+      case 'micro_fertilizer':
+        final f = microFertilizers.where((e) => e.id == inputId).firstOrNull;
+        nameSnapshot = f?.name ?? '未知中微量元素肥';
+        density = f?.densityGPerMl ?? 1.0;
+        break;
+      case 'growth_regulator':
+        final g = growthRegulators.where((e) => e.id == inputId).firstOrNull;
+        nameSnapshot = g?.name ?? '未知生长调节剂';
+        phiDays = g?.safetyIntervalDays;
+        break;
+      case 'pesticide':
+        final p = pesticides.where((e) => e.id == inputId).firstOrNull;
+        nameSnapshot = p?.name ?? '未知农药';
+        phiDays = p?.safetyIntervalDays;
+        break;
+    }
+
+    final resolvedMassG = NutrientCalculator.resolveMassGrams(
+      amount: amount,
+      unit: unit,
+      densityGPerMl: density,
+      waterLiters: waterVolumeLiters,
+    );
+
+    final int? safeHarvestMs = (phiDays != null && phiDays > 0)
+        ? appliedAt.add(Duration(days: phiDays)).millisecondsSinceEpoch
+        : null;
+
+    final now = repo.nowMs();
+    final log = ApplicationLog(
+      id: repo.newId(),
+      plantId: plantId,
+      carePlanId: carePlanId,
+      inputType: inputType,
+      inputId: inputId,
+      inputNameSnapshot: nameSnapshot,
+      amount: amount,
+      unit: unit,
+      waterVolumeLiters: waterVolumeLiters,
+      resolvedMassGrams: resolvedMassG,
+      appliedAt: appliedAt.millisecondsSinceEpoch,
+      safeHarvestDate: safeHarvestMs,
+      source: source,
+      notes: notes,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    await repo.saveApplicationLog(log);
+    if (log.isFertilizer) {
+      selectedAnalyticsPlantId = plantId;
+    }
+    await refreshAll();
+    await refreshAnalytics();
+  }
+
+  Future<void> deleteApplicationLog(String id) async {
+    await repo.deleteApplicationLog(id);
+    await refreshAll();
+    await refreshAnalytics();
+  }
+
+  // ---------------- Photo Logs (Non-blocking WebP) ----------------
+
+  /// Starts image downscaling & WebP encoding asynchronously without blocking UI.
+  void addPhotoLogNonBlocking({
+    required String sourceImagePath,
+    required String caption,
+    required DateTime loggedAt,
+    required List<String> tags,
+    String? plantId,
+  }) {
+    pendingImageTasks++;
+    notifyListeners();
+
+    () async {
+      try {
+        final processed = await ImageService.processAndSaveWebp(
+          sourcePath: sourceImagePath,
+          maxDimension: imageMaxDimension,
+          quality: imageQuality,
+        );
+        final now = repo.nowMs();
+        final photoLog = PhotoLog(
+          id: repo.newId(),
+          plantId: plantId,
+          loggedAt: loggedAt.millisecondsSinceEpoch,
+          caption: caption,
+          tags: tags,
+          imageFilename: processed.filename,
+          imageHash: processed.sha256Hash,
+          imageWidth: processed.width,
+          imageHeight: processed.height,
+          createdAt: now,
+          updatedAt: now,
+        );
+        await repo.savePhotoLog(photoLog);
+        await refreshAll();
+      } finally {
+        pendingImageTasks = (pendingImageTasks - 1).clamp(0, 999);
+        notifyListeners();
+      }
+    }();
+  }
+
+  Future<void> deletePhotoLog(String id) async {
+    await repo.deletePhotoLog(id);
+    await refreshAll();
+  }
+
+  // ---------------- Harvest Logs ----------------
+
+  Future<void> saveHarvestLog(HarvestLog log) async {
+    await repo.saveHarvestLog(log);
+    await refreshAll();
+  }
+
+  Future<void> deleteHarvestLog(String id) async {
+    await repo.deleteHarvestLog(id);
+    await refreshAll();
+  }
+
+  /// Active PHI warnings per plant
+  DateTime? activeSafeHarvestDateForPlant(String plantId) {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    int maxSafe = 0;
+    for (final log in applicationLogs) {
+      if (log.plantId == plantId &&
+          log.safeHarvestDate != null &&
+          log.safeHarvestDate! > nowMs &&
+          log.safeHarvestDate! > maxSafe) {
+        maxSafe = log.safeHarvestDate!;
+      }
+    }
+    return maxSafe > 0 ? DateTime.fromMillisecondsSinceEpoch(maxSafe) : null;
+  }
+
+  // ---------------- Settings & WebDAV Sync ----------------
+
+  Future<void> saveImageSettings(int maxDim, int quality) async {
+    imageMaxDimension = maxDim;
+    imageQuality = quality;
+    await repo.setSetting('image_max_dim', maxDim.toString());
+    await repo.setSetting('image_quality', quality.toString());
+    notifyListeners();
+  }
+
+  Future<void> saveWebDavClientSettings({
+    required String url,
+    required String user,
+    required String pass,
+  }) async {
+    webdavUrl = url.trim();
+    webdavUser = user.trim();
+    webdavPass = pass;
+    await repo.setSetting('webdav_url', webdavUrl);
+    await repo.setSetting('webdav_user', webdavUser);
+    await repo.setSetting('webdav_pass', webdavPass);
+    notifyListeners();
+  }
+
+  Future<void> configureAndToggleServer({
+    required bool enabled,
+    required int port,
+    required String user,
+    required String pass,
+  }) async {
+    serverEnabled = enabled;
+    serverPort = port;
+    serverUser = user.trim();
+    serverPass = pass;
+    await repo.setSetting('server_enabled', enabled.toString());
+    await repo.setSetting('server_port', port.toString());
+    await repo.setSetting('server_user', serverUser);
+    await repo.setSetting('server_pass', serverPass);
+
+    if (enabled) {
+      await startWebDavServer();
+    } else {
+      await webDavServer.stop();
+    }
+    notifyListeners();
+  }
+
+  Future<void> startWebDavServer() async {
+    final rootDir = await DatabaseHelper.instance.getDefaultWebDavRootDir();
+    await webDavServer.start(
+      rootDir: rootDir,
+      port: serverPort,
+      username: serverUser,
+      password: serverPass,
+    );
+    localIps = await LocalWebDavServer.getLocalIpAddresses();
+    notifyListeners();
+  }
+
+  Future<SyncResult?> syncNow() async {
+    if (webdavUrl.isEmpty) {
+      syncStatusMessage = '请先配置 WebDAV 服务器地址';
+      notifyListeners();
+      return null;
+    }
+    isSyncing = true;
+    syncStatusMessage = '正在连接 WebDAV...';
+    notifyListeners();
+
+    final client = WebDavClient(
+      baseUrl: webdavUrl,
+      username: webdavUser,
+      password: webdavPass,
+    );
+    try {
+      final engine = WebDavSyncEngine(repo: repo, client: client);
+      final result = await engine.synchronize(
+        onProgress: (msg) {
+          syncStatusMessage = msg;
+          notifyListeners();
+        },
+      );
+      lastSyncTime = result.completedAt;
+      syncStatusMessage =
+          '同步完成: 上传 ${result.uploadedItems} 条 / 下载 ${result.downloadedItems} 条, 图片 +${result.uploadedResources}/-${result.downloadedResources}';
+      await refreshAll();
+      await refreshAnalytics();
+      return result;
+    } catch (e) {
+      syncStatusMessage = '同步失败: $e';
+      return null;
+    } finally {
+      client.close();
+      isSyncing = false;
+      notifyListeners();
+    }
+  }
+}
