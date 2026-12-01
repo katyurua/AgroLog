@@ -54,12 +54,13 @@ jobs:
 
   build-windows:
     needs: test-and-analyze
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.5'
+          flutter-version: '3.27.4'
           channel: 'stable'
       - run: flutter create --platforms=windows --project-name agro_log .
       - run: flutter pub get
@@ -99,7 +100,25 @@ jobs:
         with:
           flutter-version: '3.24.5'
           channel: 'stable'
-      - run: flutter create --platforms=macos --project-name agro_log .
+      - name: Setup macOS platform & deployment target 10.15
+        run: |
+          flutter create --platforms=macos --project-name agro_log .
+          python3 - << 'EOF'
+          import re
+          pbx = 'macos/Runner.xcodeproj/project.pbxproj'
+          with open(pbx, 'r') as f:
+              s = f.read()
+          s = re.sub(r'MACOSX_DEPLOYMENT_TARGET = [0-9.]+;', 'MACOSX_DEPLOYMENT_TARGET = 10.15;', s)
+          with open(pbx, 'w') as f:
+              f.write(s)
+
+          pod = 'macos/Podfile'
+          with open(pod, 'r') as f:
+              p = f.read()
+          p = re.sub(r"#?\s*platform :osx,\s*'[0-9.]+'", "platform :osx, '10.15'", p)
+          with open(pod, 'w') as f:
+              f.write(p)
+          EOF
       - run: flutter pub get
       - run: flutter build macos --release
       - uses: actions/upload-artifact@v4
