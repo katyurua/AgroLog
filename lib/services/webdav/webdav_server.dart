@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:xml/xml.dart';
+import '../../core/utils/app_logger.dart';
 
 /// Built-in WebDAV Server for PC (Windows/macOS/Linux) so Android clients
 /// can sync directly over LAN using the Joplin-style WebDAV protocol.
@@ -42,11 +43,15 @@ class LocalWebDavServer {
         .addHandler(_handleRequest);
 
     _server = await shelf_io.serve(handler, InternetAddress.anyIPv4, _port);
+    AppLogger.instance.info('WebDAVServer', 'WebDAV 服务端已启动: port=$_port, root=$_rootDir');
   }
 
   Future<void> stop() async {
-    await _server?.close(force: true);
-    _server = null;
+    if (_server != null) {
+      await _server?.close(force: true);
+      _server = null;
+      AppLogger.instance.info('WebDAVServer', 'WebDAV 服务端已停止');
+    }
   }
 
   /// Returns non-loopback IPv4 addresses of this PC for easy connection from Android.

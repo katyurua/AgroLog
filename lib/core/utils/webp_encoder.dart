@@ -1,11 +1,10 @@
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 
-/// Pure-Dart WebP VP8L lossless encoder fallback for desktop platforms
+/// Pure-Dart WebP VP8L lossless encoder for desktop platforms
 /// where native WebP encoding plugins (like flutter_image_compress) are unavailable.
 ///
-/// Writes a valid RIFF WEBP container with an uncompressed VP8L literal stream
-/// so any WebP decoder (browsers, Android, Flutter Image.file) can decode it.
+/// Writes a spec-compliant RIFF WEBP container with a VP8L literal stream.
 class PureDartWebpEncoder {
   PureDartWebpEncoder._();
 
@@ -18,8 +17,8 @@ class PureDartWebpEncoder {
 
     final bitWriter = _LsbBitWriter();
 
-    // VP8L signature byte: 0x2f
-    // Followed by 14-bit (width - 1), 14-bit (height - 1), 1-bit alpha_is_used, 3-bit version (0)
+    // VP8L header after 0x2f signature:
+    // 14-bit (width - 1), 14-bit (height - 1), 1-bit alpha_is_used, 3-bit version (0)
     bitWriter.writeBits(width - 1, 14);
     bitWriter.writeBits(height - 1, 14);
     bitWriter.writeBits(1, 1); // alpha_is_used = 1
@@ -35,19 +34,18 @@ class PureDartWebpEncoder {
     bitWriter.writeBits(0, 1);
 
     // 5 Huffman prefix codes:
-    // Code 0: Green + length (256 + 24 = 280 symbols) -> use simple 1-symbol or fixed 8/9-bit
-    // Actually simplest valid Huffman code in VP8L is normal code with equal 8-bit lengths for 0..255!
-    // Wait: for Green (alphabet 280), if we assign 8 bits to 0..255? No, Kraft inequality: 256 * 2^-8 = 1.0!
-    // That means symbols 0..255 can ALL have code length 8 bits (canonical Huffman: 0..255 map to 0..255 reversed)!
-    _write8BitIdentityHuffmanCode(bitWriter, 256); // Green (0..255 only, length 8)
-    _write8BitIdentityHuffmanCode(bitWriter, 256); // Red (0..255, length 8)
-    _write8BitIdentityHuffmanCode(bitWriter, 256); // Blue (0..255, length 8)
-    _write8BitIdentityHuffmanCode(bitWriter, 256); // Alpha (0..255, length 8)
-    _write1SymbolHuffmanCode(bitWriter, 0); // Distance (unused, 1 symbol)
+    // Code 0: Green + length (alphabet size 280: 256 literals + 24 length codes)
+    _write8BitIdentityHuffmanCode(bitWriter, totalAlphabet: 280);
+    // Code 1: Red (alphabet size 256)
+    _write8BitIdentityHuffmanCode(bitWriter, totalAlphabet: 256);
+    // Code 2: Blue (alphabet size 256)
+    _write8BitIdentityHuffmanCode(bitWriter, totalAlphabet: 256);
+    // Code 3: Alpha (alphabet size 256)
+    _write8BitIdentityHuffmanCode(bitWriter, totalAlphabet: 256);
+    // Code 4: Distance (unused, 1 symbol = 0)
+    _write1SymbolHuffmanCode(bitWriter, 0);
 
-    // Write pixel data in scanline order: G, R, B, A (each 8 bits, bit-reversed for canonical Huffman?
-    // For 8-bit uniform code, canonical Huffman assigns code i to symbol i in MSB-first,
-    // and VP8L reads Huffman bits LSB-first in stream, so bit-reverse of 8-bit value!).
+    // Pixel data in scanline order: G, R, B, A
     for (int y = 0; y < height; y++) {
       for (int x = 0; x < width; x++) {
         final pixel = image.getPixel(x, y);
@@ -63,7 +61,7 @@ class PureDartWebpEncoder {
     }
 
     final payloadBytes = bitWriter.toBytes();
-    final vp8lChunkSize = 1 + payloadBytes.length; // 1 byte 0x2f signature + bitstream
+    final vp8lChunkSize = 1 + payloadBytes.length; // 0x2f + bitstream
     final paddedChunkSize = vp8lChunkSize + (vp8lChunkSize.isOdd ? 1 : 0);
     final riffSize = 4 + 8 + paddedChunkSize; // 'WEBP' + 'VP8L' + size + data
 
@@ -81,7 +79,7 @@ class PureDartWebpEncoder {
     return out.toBytes();
   }
 
-  static void _write1SymbolHuffmanCode( _LsbBitWriter w, int symbol) {
+  static void _write1SymbolHuffmanCode(_LsbBitWriter w, int symbol) {
     w.writeBits(1, 1); // simple code = 1
     w.writeBits(0, 1); // num_symbols - 1 = 0 (1 symbol)
     if (symbol <= 1) {
@@ -93,27 +91,40 @@ class PureDartWebpEncoder {
     }
   }
 
-  /// Writes a normal Huffman code where symbols 0..255 all have code length 8.
-  /// Code-length alphabet order in VP8L:
-  /// [17, 18, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-  static void _write8BitIdentityHuffmanCode(_LsbBitWriter w, int numSymbols) {
+  /// Writes a normal Huffman code where symbols 0..255 all have code length 8,
+  /// and any remaining symbols (256..totalAlphabet-1) have code length 0.
+  ///
+  /// Uses two non-zero code-length symbols (0 and 8, both with length 1)
+  /// so the code-length Huffman tree is a valid 2-leaf canonical tree:
+  /// - symbol 0 -> bit 0
+  /// - symbol 8 -> bit 1
+  static void _write8BitIdentityHuffmanCode(
+    _LsbBitWriter w, {
+    required int totalAlphabet,
+  }) {
     w.writeBits(0, 1); // simple code = 0 (normal code)
-    // We only need code-length symbols: 8 (for length 8) and 17 (repeat 0? no, 16 repeats previous!).
-    // Actually we can just encode 18 (repeat 0 for 11..138 times) or just give length 1 to code-length 8 and 16!
-    // Wait: we want 256 symbols all with length 8:
-    // Use code-length symbol 8 (length 1) -> bit 0, and code-length symbol 16 (repeat prev 3..6 times, length 1) -> bit 1?
-    // Even simpler: num_code_lengths = 19 - 4 = 15 (encode up to index 14 which is symbol 12).
-    // Wait: index of symbol 8 in kCodeLengthCodeOrder is 10! So num_code_lengths = 11 -> 11 - 4 = 7!
-    // In kCodeLengthCodeOrder: [17, 18, 0, 1, 2, 3, 4, 5, 6, 7, 8, ...]
-    // Index 10 is symbol 8! If ONLY symbol 8 has length 1 (wait: 1-symbol Huffman for code lengths? No, if only 1 symbol is non-zero in code length tree, its code length is 1 in VP8L, and code is 0!).
-    w.writeBits(7, 4); // num_code_lengths - 4 = 7 => 11 code lengths (indices 0..10)
-    for (int i = 0; i < 10; i++) {
-      w.writeBits(0, 3); // length 0
+
+    // kCodeLengthCodeOrder = [17, 18, 0, 1, 2, 3, 4, 5, 6, 7, 8, ...]
+    // Index 2 is symbol 0, index 10 is symbol 8.
+    // num_code_lengths = 11 -> write (11 - 4) = 7 in 4 bits.
+    w.writeBits(7, 4);
+    for (int i = 0; i < 11; i++) {
+      if (i == 2 || i == 10) {
+        w.writeBits(1, 3); // symbol 0 and symbol 8 each have code length 1
+      } else {
+        w.writeBits(0, 3);
+      }
     }
-    w.writeBits(1, 3); // index 10 (symbol 8) has length 1
-    w.writeBits(0, 1); // max_symbol = 0 (read all 256 symbols)
-    // Now emit 256 zeros (each 1 bit = symbol 8 in the single-symbol code-length tree!)
-    for (int i = 0; i < numSymbols; i++) {
+
+    // max_symbol_flag = 0 -> read all totalAlphabet symbols
+    w.writeBits(0, 1);
+
+    // Emit code length 8 (bit 1) for symbols 0..255
+    for (int i = 0; i < 256; i++) {
+      w.writeBits(1, 1);
+    }
+    // Emit code length 0 (bit 0) for symbols 256..totalAlphabet-1
+    for (int i = 256; i < totalAlphabet; i++) {
       w.writeBits(0, 1);
     }
   }

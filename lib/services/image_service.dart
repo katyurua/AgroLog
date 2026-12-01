@@ -5,6 +5,7 @@ import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import '../core/utils/app_logger.dart';
 import '../core/utils/webp_encoder.dart';
 import '../data/db/database_helper.dart';
 
@@ -40,11 +41,17 @@ class ImageService {
     int maxDimension = 1600,
     int quality = 80,
   }) async {
+    final sw = Stopwatch()..start();
     final imagesDir = await DatabaseHelper.instance.getImagesDir();
     final filename = '${_uuid.v4()}.webp';
     final targetPath = p.join(imagesDir, filename);
 
-    // Use native flutter_image_compress on Android/iOS/macOS (fast hardware/libwebp)
+    AppLogger.instance.info(
+      'ImageService',
+      '开始处理图片: $sourcePath -> maxDim=$maxDimension, quality=$quality',
+    );
+
+    // Use native flutter_image_compress on Android/iOS/macOS
     if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
       final compressedBytes = await FlutterImageCompress.compressWithFile(
         sourcePath,
@@ -65,6 +72,11 @@ class ImageService {
             hash: hash,
           );
         });
+        sw.stop();
+        AppLogger.instance.info(
+          'ImageService',
+          '原生 WebP 压缩完成: $filename (${meta.w}x${meta.h}, ${compressedBytes.length} bytes, ${sw.elapsedMilliseconds}ms)',
+        );
         return ProcessedImageResult(
           filename: filename,
           localPath: targetPath,
@@ -96,6 +108,11 @@ class ImageService {
     });
 
     await File(targetPath).writeAsBytes(result.bytes, flush: true);
+    sw.stop();
+    AppLogger.instance.info(
+      'ImageService',
+      '桌面端 WebP 编码完成: $filename (${result.w}x${result.h}, ${result.bytes.length} bytes, ${sw.elapsedMilliseconds}ms)',
+    );
     return ProcessedImageResult(
       filename: filename,
       localPath: targetPath,

@@ -2,8 +2,10 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../../core/utils/app_logger.dart';
 
 /// Cross-platform SQLite database helper for Android, Windows, Linux, and macOS.
+/// On PC (Windows/Linux/macOS), defaults to Portable Mode storing data next to the executable.
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
   DatabaseHelper._();
@@ -13,12 +15,44 @@ class DatabaseHelper {
 
   Future<String> getAppDataDir() async {
     if (_appDataDir != null) return _appDataDir!;
-    final dir = await getApplicationSupportDirectory();
-    final agroDir = Directory(p.join(dir.path, 'agro_log_data'));
-    if (!await agroDir.exists()) {
-      await agroDir.create(recursive: true);
+
+    Directory? targetDir;
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final exeDir = p.dirname(Platform.resolvedExecutable);
+      // On macOS, if running inside Foo.app/Contents/MacOS, place data beside Foo.app
+      final baseDir = (Platform.isMacOS &&
+              exeDir.endsWith(p.join('Contents', 'MacOS')))
+          ? p.normalize(p.join(exeDir, '..', '..', '..'))
+          : exeDir;
+      final portableDir = Directory(p.join(baseDir, 'agro_log_data'));
+      try {
+        if (!await portableDir.exists()) {
+          await portableDir.create(recursive: true);
+        }
+        // Verify write access for portable mode
+        final probe = File(p.join(portableDir.path, '.write_test'));
+        await probe.writeAsString('ok', flush: true);
+        await probe.delete();
+        targetDir = portableDir;
+      } catch (_) {
+        targetDir = null;
+      }
     }
-    _appDataDir = agroDir.path;
+
+    if (targetDir == null) {
+      final supportDir = await getApplicationSupportDirectory();
+      targetDir = Directory(p.join(supportDir.path, 'agro_log_data'));
+      if (!await targetDir.exists()) {
+        await targetDir.create(recursive: true);
+      }
+    }
+
+    _appDataDir = targetDir.path;
+    await AppLogger.instance.init(_appDataDir!);
+    AppLogger.instance.info(
+      'Storage',
+      '数据目录: $_appDataDir (Portable=${Platform.isWindows || Platform.isLinux || Platform.isMacOS})',
+    );
     return _appDataDir!;
   }
 
@@ -53,6 +87,7 @@ class DatabaseHelper {
     }
     final dataDir = await getAppDataDir();
     final dbPath = p.join(dataDir, 'agro_log.db');
+    AppLogger.instance.info('Database', '打开 SQLite: $dbPath');
     return openDatabase(
       dbPath,
       version: 1,

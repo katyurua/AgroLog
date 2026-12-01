@@ -133,13 +133,19 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                                         child: Text('本地图片未下载，请同步 WebDAV 资源')),
                                   );
                                 }
-                                return ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxHeight: 320),
-                                  child: Image.file(
-                                    file,
+                                return InkWell(
+                                  onTap: () => _showFullImage(context, file),
+                                  child: Container(
                                     width: double.infinity,
-                                    fit: BoxFit.cover,
+                                    constraints:
+                                        const BoxConstraints(maxHeight: 380),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
+                                    child: Image.file(
+                                      file,
+                                      fit: BoxFit.contain,
+                                    ),
                                   ),
                                 );
                               },
@@ -215,6 +221,34 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
         onPressed: () => _showAddPhotoDialog(context),
         icon: const Icon(Icons.add_a_photo_outlined),
         label: const Text('新增图像日志'),
+      ),
+    );
+  }
+
+  void _showFullImage(BuildContext context, File file) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 5.0,
+                child: Image.file(file, fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 16,
+              right: 16,
+              child: IconButton.filled(
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.close),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

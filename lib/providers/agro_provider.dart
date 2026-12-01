@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import '../core/utils/app_logger.dart';
 import '../core/utils/nutrient_calculator.dart';
 import '../data/db/database_helper.dart';
 import '../data/models/application_log.dart';
@@ -422,6 +423,8 @@ class AgroProvider extends ChangeNotifier {
         await repo.savePhotoLog(photoLog);
         await refreshAll();
     _scheduleAutoSync();
+      } catch (e, st) {
+        AppLogger.instance.error('PhotoLog', '后台处理图像失败', e, st);
       } finally {
         pendingImageTasks = (pendingImageTasks - 1).clamp(0, 999);
         notifyListeners();
@@ -557,12 +560,14 @@ class AgroProvider extends ChangeNotifier {
         },
       );
       lastSyncTime = result.completedAt;
+      AppLogger.instance.info('WebDAVSync', '同步成功: 上传=${result.uploadedItems}, 下载=${result.downloadedItems}, 图片+${result.uploadedResources}/-${result.downloadedResources}');
       syncStatusMessage =
           '同步完成: 上传 ${result.uploadedItems} 条 / 下载 ${result.downloadedItems} 条, 图片 +${result.uploadedResources}/-${result.downloadedResources}';
       await refreshAll();
       await refreshAnalytics();
       return result;
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.instance.error('WebDAVSync', '同步失败', e, st);
       syncStatusMessage = '同步失败: $e';
       return null;
     } finally {
