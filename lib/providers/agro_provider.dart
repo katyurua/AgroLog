@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../core/utils/nutrient_calculator.dart';
@@ -24,6 +25,7 @@ class AgroProvider extends ChangeNotifier {
   bool isLoading = true;
   bool isSyncing = false;
   int pendingImageTasks = 0;
+  Timer? _autoSyncTimer;
   String syncStatusMessage = '';
   DateTime? lastSyncTime;
 
@@ -68,6 +70,24 @@ class AgroProvider extends ChangeNotifier {
 
   bool get isDesktop =>
       Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
+
+  void _scheduleAutoSync() {
+    if (!webDavServer.isRunning && webdavUrl.isEmpty) return;
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = Timer(const Duration(seconds: 2), () {
+      if (!isSyncing) {
+        syncNow();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoSyncTimer?.cancel();
+    webDavServer.stop();
+    super.dispose();
+  }
 
   Future<void> initialize() async {
     isLoading = true;
@@ -184,42 +204,50 @@ class AgroProvider extends ChangeNotifier {
     await repo.saveMacroFertilizer(item);
     await refreshAll();
     await refreshAnalytics();
+    _scheduleAutoSync();
   }
 
   Future<void> deleteMacroFertilizer(String id) async {
     await repo.deleteMacroFertilizer(id);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   Future<void> saveMicroFertilizer(MicroFertilizer item) async {
     await repo.saveMicroFertilizer(item);
     await refreshAll();
     await refreshAnalytics();
+    _scheduleAutoSync();
   }
 
   Future<void> deleteMicroFertilizer(String id) async {
     await repo.deleteMicroFertilizer(id);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   Future<void> saveGrowthRegulator(GrowthRegulator item) async {
     await repo.saveGrowthRegulator(item);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   Future<void> deleteGrowthRegulator(String id) async {
     await repo.deleteGrowthRegulator(id);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   Future<void> savePesticide(Pesticide item) async {
     await repo.savePesticide(item);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   Future<void> deletePesticide(String id) async {
     await repo.deletePesticide(id);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   // ---------------- Plants & Care Plans ----------------
@@ -227,21 +255,25 @@ class AgroProvider extends ChangeNotifier {
   Future<void> savePlant(Plant item) async {
     await repo.savePlant(item);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   Future<void> deletePlant(String id) async {
     await repo.deletePlant(id);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   Future<void> saveCarePlan(CarePlan plan) async {
     await repo.saveCarePlan(plan);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   Future<void> deleteCarePlan(String id) async {
     await repo.deleteCarePlan(id);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   /// One-tap check-in from a CarePlan.
@@ -343,12 +375,14 @@ class AgroProvider extends ChangeNotifier {
     }
     await refreshAll();
     await refreshAnalytics();
+    _scheduleAutoSync();
   }
 
   Future<void> deleteApplicationLog(String id) async {
     await repo.deleteApplicationLog(id);
     await refreshAll();
     await refreshAnalytics();
+    _scheduleAutoSync();
   }
 
   // ---------------- Photo Logs (Non-blocking WebP) ----------------
@@ -387,6 +421,7 @@ class AgroProvider extends ChangeNotifier {
         );
         await repo.savePhotoLog(photoLog);
         await refreshAll();
+    _scheduleAutoSync();
       } finally {
         pendingImageTasks = (pendingImageTasks - 1).clamp(0, 999);
         notifyListeners();
@@ -397,6 +432,7 @@ class AgroProvider extends ChangeNotifier {
   Future<void> deletePhotoLog(String id) async {
     await repo.deletePhotoLog(id);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   // ---------------- Harvest Logs ----------------
@@ -404,11 +440,13 @@ class AgroProvider extends ChangeNotifier {
   Future<void> saveHarvestLog(HarvestLog log) async {
     await repo.saveHarvestLog(log);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   Future<void> deleteHarvestLog(String id) async {
     await repo.deleteHarvestLog(id);
     await refreshAll();
+    _scheduleAutoSync();
   }
 
   /// Active PHI warnings per plant
@@ -482,7 +520,17 @@ class AgroProvider extends ChangeNotifier {
       password: serverPass,
     );
     localIps = await LocalWebDavServer.getLocalIpAddresses();
+    if (webdavUrl.isEmpty ||
+        webdavUrl.startsWith('http://127.0.0.1:') ||
+        webdavUrl.startsWith('http://localhost:')) {
+      await saveWebDavClientSettings(
+        url: 'http://127.0.0.1:$serverPort/AgroLog',
+        user: serverUser,
+        pass: serverPass,
+      );
+    }
     notifyListeners();
+    await syncNow();
   }
 
   Future<SyncResult?> syncNow() async {
