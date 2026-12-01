@@ -17,6 +17,8 @@ class PhotoLogsScreen extends StatefulWidget {
 class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
   String? _selectedTag;
   String? _selectedPlantId;
+  DateTime? _startDate;
+  DateTime? _endDate;
   String _viewMode = 'grid'; // 'grid' | 'list' | 'gallery'
 
   static const List<String> _presetTags = [
@@ -41,13 +43,29 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
       allTags.addAll(log.tags);
     }
 
-    final safePlantId = provider.plants.any((p) => p.id == _selectedPlantId) ? _selectedPlantId : null;
+    final safePlantId =
+        provider.plants.any((p) => p.id == _selectedPlantId)
+            ? _selectedPlantId
+            : null;
+
     final filtered = provider.photoLogs.where((log) {
       if (_selectedTag != null && !log.tags.contains(_selectedTag)) {
         return false;
       }
       if (safePlantId != null && log.plantId != safePlantId) {
         return false;
+      }
+      if (_startDate != null) {
+        final startMs =
+            DateTime(_startDate!.year, _startDate!.month, _startDate!.day)
+                .millisecondsSinceEpoch;
+        if (log.loggedAt < startMs) return false;
+      }
+      if (_endDate != null) {
+        final endMs = DateTime(
+                _endDate!.year, _endDate!.month, _endDate!.day, 23, 59, 59, 999)
+            .millisecondsSinceEpoch;
+        if (log.loggedAt > endMs) return false;
       }
       return true;
     }).toList();
@@ -60,9 +78,13 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Expanded(
+                    SizedBox(
+                      width: 150,
                       child: DropdownButton<String?>(
                         value: safePlantId,
                         isExpanded: true,
@@ -79,7 +101,44 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                             setState(() => _selectedPlantId = v),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.date_range, size: 15),
+                      label: Text(
+                        (_startDate != null && _endDate != null)
+                            ? '${dateFmt.format(_startDate!)} ~ ${dateFmt.format(_endDate!)}'
+                            : '按时间筛选',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      onPressed: () async {
+                        final range = await showDateRangePicker(
+                          context: context,
+                          firstDate: DateTime(1990),
+                          lastDate:
+                              DateTime.now().add(const Duration(days: 1)),
+                          initialDateRange: (_startDate != null &&
+                                  _endDate != null)
+                              ? DateTimeRange(
+                                  start: _startDate!, end: _endDate!)
+                              : null,
+                        );
+                        if (range != null) {
+                          setState(() {
+                            _startDate = range.start;
+                            _endDate = range.end;
+                          });
+                        }
+                      },
+                    ),
+                    if (_startDate != null || _endDate != null)
+                      IconButton(
+                        tooltip: '清除时间筛选',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.clear, size: 16),
+                        onPressed: () => setState(() {
+                          _startDate = null;
+                          _endDate = null;
+                        }),
+                      ),
                     SegmentedButton<String>(
                       showSelectedIcon: false,
                       segments: const [
@@ -200,47 +259,46 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
               InkWell(
                 onTap: () => _showEditPhotoDialog(context, log),
                 child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${dateFmt.format(dt)}${plantName != null ? " · $plantName" : ""}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelSmall,
+                  padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${dateFmt.format(dt)}${plantName != null ? " · $plantName" : ""}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () => provider.deletePhotoLog(log.id),
+                            child: const Icon(Icons.delete_outline, size: 15),
+                          ),
+                        ],
+                      ),
+                      if (log.caption.isNotEmpty)
+                        Text(
+                          log.caption,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      if (log.tags.isNotEmpty)
+                        Text(
+                          log.tags.map((t) => '#$t').join(' '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        InkWell(
-                          onTap: () => provider.deletePhotoLog(log.id),
-                          child: const Icon(Icons.delete_outline, size: 15),
-                        ),
-                      ],
-                    ),
-                    if (log.caption.isNotEmpty)
-                      Text(
-                        log.caption,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    if (log.tags.isNotEmpty)
-                      Text(
-                        log.tags.map((t) => '#$t').join(' '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              ),
               ),
             ],
           ),
@@ -288,42 +346,44 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                   child: InkWell(
                     onTap: () => _showEditPhotoDialog(context, log),
                     child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            '${dateFmt.format(dt)}${plantName != null ? " · $plantName" : ""}',
-                            style: Theme.of(context).textTheme.labelMedium,
-                          ),
-                          const Spacer(),
-                          InkWell(
-                            onTap: () => provider.deletePhotoLog(log.id),
-                            child: const Icon(Icons.delete_outline, size: 17),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              '${dateFmt.format(dt)}${plantName != null ? " · $plantName" : ""}',
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                            const Spacer(),
+                            InkWell(
+                              onTap: () => provider.deletePhotoLog(log.id),
+                              child: const Icon(Icons.delete_outline, size: 17),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          log.caption.isNotEmpty
+                              ? log.caption
+                              : '（点击编辑文字说明）',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        if (log.tags.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: log.tags
+                                .map((t) => Chip(
+                                      visualDensity: VisualDensity.compact,
+                                      label: Text('#$t',
+                                          style: const TextStyle(fontSize: 11)),
+                                    ))
+                                .toList(),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        log.caption.isNotEmpty ? log.caption : '（无文字说明）',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      if (log.tags.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: log.tags
-                              .map((t) => Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    label: Text('#$t',
-                                        style: const TextStyle(fontSize: 11)),
-                                  ))
-                              .toList(),
-                        ),
                       ],
-                    ],
-                  ),
+                    ),
                   ),
                 ),
               ],
@@ -367,38 +427,39 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
               InkWell(
                 onTap: () => _showEditPhotoDialog(context, log),
                 child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          '${dateFmt.format(dt)}${plantName != null ? " · $plantName" : ""}',
-                          style: Theme.of(context).textTheme.labelMedium,
-                        ),
-                        const Spacer(),
-                        Text('WebP ${log.imageWidth}x${log.imageHeight}',
-                            style: Theme.of(context).textTheme.bodySmall),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline, size: 18),
-                          onPressed: () => provider.deletePhotoLog(log.id),
-                        ),
-                      ],
-                    ),
-                    if (log.caption.isNotEmpty) Text(log.caption),
-                    if (log.tags.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          log.tags.map((t) => '#$t').join(' '),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            '${dateFmt.format(dt)}${plantName != null ? " · $plantName" : ""}',
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                          const Spacer(),
+                          Text('WebP ${log.imageWidth}x${log.imageHeight}',
+                              style: Theme.of(context).textTheme.bodySmall),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            onPressed: () => provider.deletePhotoLog(log.id),
+                          ),
+                        ],
+                      ),
+                      if (log.caption.isNotEmpty) Text(log.caption),
+                      if (log.tags.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            log.tags.map((t) => '#$t').join(' '),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -432,7 +493,6 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
       ),
     );
   }
-
 
   Future<void> _showEditPhotoDialog(BuildContext context, PhotoLog log) async {
     final provider = context.read<AgroProvider>();
