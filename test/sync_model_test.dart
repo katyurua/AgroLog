@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('SyncEntity serialization round-trip', () {
     test('MacroFertilizer toJson/fromJson preserves all fields', () {
-      final fert = MacroFertilizer(
+      const fert = MacroFertilizer(
         id: 'f-1',
         name: '花多多1号',
         brand: 'Peters',
