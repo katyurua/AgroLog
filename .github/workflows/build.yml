@@ -36,16 +36,51 @@ jobs:
         with:
           flutter-version: '3.24.5'
           channel: 'stable'
-      - name: Ensure Android platform & permissions
+      - name: Ensure Android platform, permissions & fixed release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           flutter create --platforms=android --project-name agro_log .
-          python3 -c "
-          p = 'android/app/src/main/AndroidManifest.xml'
-          s = open(p).read()
+          python3 - << 'EOF'
+          import base64, os
+
+          # 1. Permissions
+          manifest = 'android/app/src/main/AndroidManifest.xml'
+          s = open(manifest, 'r', encoding='utf-8').read()
           if 'android.permission.INTERNET' not in s:
-              s = s.replace('<application', '<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>\n    <application')
-              open(p, 'w').write(s)
-          "
+              s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <application')
+              open(manifest, 'w', encoding='utf-8').write(s)
+
+          # 2. Keystore (use GitHub Secret if provided, else bundled agro_log_release.jks)
+          ks_path = 'android/app/agro_log_release.jks'
+          if os.environ.get('KEYSTORE_BASE64'):
+              with open(ks_path, 'wb') as f:
+                  f.write(base64.b64decode(os.environ['KEYSTORE_BASE64']))
+          store_pass = os.environ.get('KEYSTORE_PASSWORD') or 'agrolog2026'
+          key_alias = os.environ.get('KEY_ALIAS') or 'agro_log'
+          key_pass = os.environ.get('KEY_PASSWORD') or 'agrolog2026'
+
+          # 3. Configure release signing in build.gradle
+          bg = 'android/app/build.gradle'
+          g = open(bg, 'r', encoding='utf-8').read()
+          if 'signingConfigs {' not in g:
+              signing_block = f"""    signingConfigs {{
+                  release {{
+                      storeFile file('agro_log_release.jks')
+                      storePassword '{store_pass}'
+                      keyAlias '{key_alias}'
+                      keyPassword '{key_pass}'
+                  }}
+              }}
+              buildTypes {{"""
+              g = g.replace('    buildTypes {', signing_block, 1)
+          g = g.replace('signingConfig = signingConfigs.debug', 'signingConfig = signingConfigs.release')
+          g = g.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
+          open(bg, 'w', encoding='utf-8').write(g)
+          EOF
       - run: flutter pub get
       - name: Build Android APK (with retry on Maven 429)
         run: flutter build apk --release || (sleep 15 && flutter build apk --release)
