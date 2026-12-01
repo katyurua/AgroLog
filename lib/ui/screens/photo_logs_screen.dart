@@ -197,7 +197,9 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                   onTap: (file) => _showFullImage(context, file),
                 ),
               ),
-              Padding(
+              InkWell(
+                onTap: () => _showEditPhotoDialog(context, log),
+                child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,6 +239,8 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                       ),
                   ],
                 ),
+              ),
+              ),
               ),
             ],
           ),
@@ -281,7 +285,9 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
+                  child: InkWell(
+                    onTap: () => _showEditPhotoDialog(context, log),
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
@@ -317,6 +323,7 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                         ),
                       ],
                     ],
+                  ),
                   ),
                 ),
               ],
@@ -357,7 +364,9 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                   onTap: (file) => _showFullImage(context, file),
                 ),
               ),
-              Padding(
+              InkWell(
+                onTap: () => _showEditPhotoDialog(context, log),
+                child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,6 +428,131 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+
+  Future<void> _showEditPhotoDialog(BuildContext context, PhotoLog log) async {
+    final provider = context.read<AgroProvider>();
+    final captionCtrl = TextEditingController(text: log.caption);
+    final customTagCtrl = TextEditingController();
+    DateTime loggedAt = DateTime.fromMillisecondsSinceEpoch(log.loggedAt);
+    String? plantId =
+        provider.plants.any((p) => p.id == log.plantId) ? log.plantId : null;
+    final selectedTags = Set<String>.from(log.tags);
+    final allPresetTags = <String>{..._presetTags, ...log.tags};
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('编辑图像日志'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownButtonFormField<String?>(
+                    value: plantId,
+                    decoration: const InputDecoration(labelText: '关联植物 (可选)'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                          value: null, child: Text('不关联特定植物')),
+                      ...provider.plants.map((p) => DropdownMenuItem<String?>(
+                          value: p.id, child: Text(p.name))),
+                    ],
+                    onChanged: (v) => setState(() => plantId = v),
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('日志日期'),
+                    subtitle: Text(DateFormat('yyyy-MM-dd').format(loggedAt)),
+                    trailing: const Icon(Icons.calendar_today),
+                    onTap: () async {
+                      final d = await showDatePicker(
+                        context: ctx,
+                        initialDate: loggedAt,
+                        firstDate: DateTime(1990),
+                        lastDate: DateTime.now().add(const Duration(days: 1)),
+                      );
+                      if (d != null) setState(() => loggedAt = d);
+                    },
+                  ),
+                  TextField(
+                    controller: captionCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: '文字说明'),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('选择标签：'),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: allPresetTags.map((t) {
+                      final sel = selectedTags.contains(t);
+                      return FilterChip(
+                        label: Text(t),
+                        selected: sel,
+                        onSelected: (v) => setState(() {
+                          if (v) {
+                            selectedTags.add(t);
+                          } else {
+                            selectedTags.remove(t);
+                          }
+                        }),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: customTagCtrl,
+                          decoration:
+                              const InputDecoration(labelText: '自定义标签'),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          final t = customTagCtrl.text.trim();
+                          if (t.isNotEmpty) {
+                            setState(() {
+                              selectedTags.add(t);
+                              allPresetTags.add(t);
+                              customTagCtrl.clear();
+                            });
+                          }
+                        },
+                        child: const Text('添加'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+            FilledButton(
+              onPressed: () async {
+                await provider.updatePhotoLog(log.copyWith(
+                  plantId: plantId,
+                  loggedAt: loggedAt.millisecondsSinceEpoch,
+                  caption: captionCtrl.text.trim(),
+                  tags: selectedTags.toList(),
+                ));
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('保存修改'),
+            ),
+          ],
         ),
       ),
     );

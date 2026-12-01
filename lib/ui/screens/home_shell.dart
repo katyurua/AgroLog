@@ -118,9 +118,9 @@ class _HomeShellState extends State<HomeShell> {
                       label: Text('图志'),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(Icons.sync_outlined),
-                      selectedIcon: Icon(Icons.sync),
-                      label: Text('同步'),
+                      icon: Icon(Icons.settings_outlined),
+                      selectedIcon: Icon(Icons.settings),
+                      label: Text('设置'),
                     ),
                   ],
                 ),
@@ -147,7 +147,9 @@ class _HomeShellState extends State<HomeShell> {
                 NavigationDestination(
                     icon: Icon(Icons.photo_library_outlined), label: '图志'),
                 NavigationDestination(
-                    icon: Icon(Icons.settings_outlined), label: '同步'),
+                    icon: Icon(Icons.settings_outlined),
+                    selectedIcon: Icon(Icons.settings),
+                    label: '设置'),
               ],
             ),
     );

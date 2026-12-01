@@ -499,6 +499,12 @@ class AgroProvider extends ChangeNotifier {
     }();
   }
 
+  Future<void> updatePhotoLog(PhotoLog updated) async {
+    await repo.savePhotoLog(updated.copyWith(updatedAt: repo.nowMs()));
+    await refreshAll();
+    _scheduleAutoSync();
+  }
+
   Future<void> deletePhotoLog(String id) async {
     await repo.deletePhotoLog(id);
     await refreshAll();

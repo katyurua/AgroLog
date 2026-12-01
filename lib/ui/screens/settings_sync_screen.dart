@@ -63,6 +63,7 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                     style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 8),
                 SegmentedButton<String>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(value: 'system', label: Text('跟随系统')),
                     ButtonSegment(value: 'light', label: Text('浅色')),
