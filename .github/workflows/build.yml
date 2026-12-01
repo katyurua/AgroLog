@@ -31,6 +31,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
@@ -46,7 +47,8 @@ jobs:
               open(p, 'w').write(s)
           "
       - run: flutter pub get
-      - run: flutter build apk --release
+      - name: Build Android APK (with retry on Maven 429)
+        run: flutter build apk --release || (sleep 15 && flutter build apk --release)
       - uses: actions/upload-artifact@v4
         with:
           name: agro-log-android-apk
