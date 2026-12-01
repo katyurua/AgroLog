@@ -14,7 +14,7 @@ void main() {
         p2o5Percent: 20,
         k2oPercent: 20,
         densityGPerMl: 1.0,
-        extraMicroPercent: const {'Mg': 0.5, 'Fe': 0.1},
+        extraMicroPercent: {'Mg': 0.5, 'Fe': 0.1},
         createdAt: 1700000000000,
         updatedAt: 1700000001000,
       );
