@@ -232,7 +232,7 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 10,
-                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                   ],
@@ -385,7 +385,7 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                           log.tags.map((t) => '#$t').join(' '),
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),

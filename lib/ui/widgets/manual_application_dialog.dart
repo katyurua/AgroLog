@@ -149,7 +149,7 @@ class _ManualApplicationDialogState extends State<ManualApplicationDialog> {
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Text('该分类下暂无投入品，请先在「肥药库」添加。',
-                      style: TextStyle(color: Colors.redAccent)),
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                 )
               else
                 DropdownButtonFormField<String>(

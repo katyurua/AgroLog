@@ -90,11 +90,18 @@ class NpkBarChartCard extends StatelessWidget {
                   minY: 0,
                   maxY: maxVal <= 0 ? 10.0 : maxVal * 1.2,
                   alignment: BarChartAlignment.spaceAround,
-                  barTouchData: BarTouchData(enabled: true),
+                  barTouchData: _monoTouchData(context),
                   titlesData: FlTitlesData(
                     leftTitles: const AxisTitles(
                       sideTitles:
-                          SideTitles(showTitles: true, reservedSize: 42),
+                          SideTitles(
+                        showTitles: true,
+                        reservedSize: 44,
+                        getTitlesWidget: (v, meta) => Text(
+                          meta.formattedValue,
+                          style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurface),
+                        ),
+                      ),
                     ),
                     topTitles: const AxisTitles(
                         sideTitles: SideTitles(showTitles: false)),
@@ -231,10 +238,18 @@ class MicroElementsCard extends StatelessWidget {
                     minY: 0,
                     maxY: maxVal <= 0 ? 1.0 : maxVal * 1.2,
                     alignment: BarChartAlignment.spaceAround,
+                    barTouchData: _monoTouchData(context),
                     titlesData: FlTitlesData(
                       leftTitles: const AxisTitles(
                         sideTitles:
-                            SideTitles(showTitles: true, reservedSize: 42),
+                            SideTitles(
+                        showTitles: true,
+                        reservedSize: 44,
+                        getTitlesWidget: (v, meta) => Text(
+                          meta.formattedValue,
+                          style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurface),
+                        ),
+                      ),
                       ),
                       topTitles: const AxisTitles(
                           sideTitles: SideTitles(showTitles: false)),
@@ -328,10 +343,18 @@ class MonthlyTrendBarCard extends StatelessWidget {
                         minY: 0,
                         maxY: maxVal <= 0 ? 10.0 : maxVal * 1.2,
                         alignment: BarChartAlignment.spaceAround,
+                        barTouchData: _monoTouchData(context),
                         titlesData: FlTitlesData(
                           leftTitles: const AxisTitles(
                             sideTitles:
-                                SideTitles(showTitles: true, reservedSize: 44),
+                                SideTitles(
+                                showTitles: true,
+                                reservedSize: 44,
+                                getTitlesWidget: (v, meta) => Text(
+                                  meta.formattedValue,
+                                  style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurface),
+                                ),
+                              ),
                           ),
                           topTitles: const AxisTitles(
                               sideTitles: SideTitles(showTitles: false)),
@@ -486,6 +509,25 @@ class AnnualBoardCard extends StatelessWidget {
       ),
     );
   }
+}
+
+BarTouchData _monoTouchData(BuildContext context) {
+  return BarTouchData(
+    enabled: true,
+    touchTooltipData: BarTouchTooltipData(
+      getTooltipColor: (_) => Colors.black87,
+      getTooltipItem: (group, groupIndex, rod, rodIndex) {
+        return BarTooltipItem(
+          rod.toY.toStringAsFixed(2),
+          const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+          ),
+        );
+      },
+    ),
+  );
 }
 
 BarChartGroupData _bar(int x, double y, Color color, {double width = 20}) {

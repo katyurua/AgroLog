@@ -41,6 +41,19 @@ class AgroLogApp extends StatelessWidget {
       navigationRailTheme: oled
           ? const NavigationRailThemeData(backgroundColor: Colors.black)
           : null,
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: effectiveCs.onSurface),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(foregroundColor: effectiveCs.onSurface),
+      ),
+      tabBarTheme: TabBarTheme(
+        labelColor: effectiveCs.onSurface,
+        unselectedLabelColor: effectiveCs.onSurfaceVariant,
+      ),
+      chipTheme: ChipThemeData(
+        labelStyle: TextStyle(color: effectiveCs.onSurface),
+      ),
       listTileTheme: const ListTileThemeData(
         dense: true,
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 2),
