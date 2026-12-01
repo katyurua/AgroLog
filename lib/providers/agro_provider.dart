@@ -14,6 +14,7 @@ import '../data/models/pesticide.dart';
 import '../data/models/photo_log.dart';
 import '../data/models/plant.dart';
 import '../data/repositories/agro_repository.dart';
+import '../services/demo_data_service.dart';
 import '../services/image_service.dart';
 import '../services/webdav/sync_engine.dart';
 import '../services/webdav/webdav_client.dart';
@@ -25,6 +26,7 @@ class AgroProvider extends ChangeNotifier {
 
   bool isLoading = true;
   bool isSyncing = false;
+  bool hasDemoData = false;
   int pendingImageTasks = 0;
   Timer? _autoSyncTimer;
   Timer? _periodicSyncTimer;
@@ -212,6 +214,10 @@ class AgroProvider extends ChangeNotifier {
     applicationLogs = await repo.getApplicationLogs();
     photoLogs = await repo.getPhotoLogs();
     harvestLogs = await repo.getHarvestLogs();
+    hasDemoData = await DemoDataService(repo).hasDemoData();
+    if (selectedAnalyticsPlantId != null && !plants.any((p) => p.id == selectedAnalyticsPlantId)) {
+      selectedAnalyticsPlantId = null;
+    }
     notifyListeners();
   }
 
@@ -525,6 +531,25 @@ class AgroProvider extends ChangeNotifier {
       }
     }
     return maxSafe > 0 ? DateTime.fromMillisecondsSinceEpoch(maxSafe) : null;
+  }
+
+
+  Future<void> generateDemoData() async {
+    await DemoDataService(repo).seedDemoData();
+    await refreshAll();
+    final recentId = await repo.getMostRecentlyFertilizedPlantId();
+    if (recentId != null && plants.any((p) => p.id == recentId)) {
+      selectedAnalyticsPlantId = recentId;
+    }
+    await refreshAnalytics();
+    _scheduleAutoSync();
+  }
+
+  Future<void> clearDemoData() async {
+    await DemoDataService(repo).clearDemoData();
+    await refreshAll();
+    await refreshAnalytics();
+    _scheduleAutoSync();
   }
 
   // ---------------- Settings & WebDAV Sync ----------------

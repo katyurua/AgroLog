@@ -3,9 +3,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../core/utils/app_logger.dart';
 import '../../providers/agro_provider.dart';
 import '../../services/webdav/webdav_client.dart';
+import '../widgets/debug_logs_card.dart';
 
 class SettingsSyncScreen extends StatefulWidget {
   const SettingsSyncScreen({super.key});
@@ -381,89 +381,59 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        _DebugLogsCard(),
-      ],
-    );
-  }
-}
-
-class _DebugLogsCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: AppLogger.instance,
-      builder: (context, _) {
-        final logger = AppLogger.instance;
-        final lines = logger.lines.reversed.take(120).toList();
-        return Card(
+        Card(
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text('预制测试数据 (Demo)',
+                    style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 4),
+                const Text(
+                  '可一键生成含肥药、植物、打卡、多月施肥记录及 WebP 图志的测试数据，随时一键清除且不影响个人数据。',
+                  style: TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: 8,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.bug_report_outlined, size: 18),
-                        const SizedBox(width: 6),
-                        Text('系统运行日志 (Debugging)',
-                            style: Theme.of(context).textTheme.titleSmall),
-                      ],
-                    ),
-                    TextButton.icon(
-                      icon: const Icon(Icons.copy, size: 15),
-                      label: const Text('复制'),
-                      onPressed: () {
-                        Clipboard.setData(
-                            ClipboardData(text: logger.exportText()));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('已复制系统日志到剪贴板')),
-                        );
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        await provider.generateDemoData();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('已生成预制测试数据')),
+                          );
+                        }
                       },
+                      icon: const Icon(Icons.auto_fix_high, size: 16),
+                      label: const Text('生成预制数据'),
                     ),
-                    TextButton(
-                      onPressed: () => logger.clearMemory(),
-                      child: const Text('清空'),
+                    OutlinedButton.icon(
+                      onPressed: provider.hasDemoData
+                          ? () async {
+                              await provider.clearDemoData();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('已一键清除预制数据')),
+                                );
+                              }
+                            }
+                          : null,
+                      icon: const Icon(Icons.delete_sweep_outlined, size: 16),
+                      label: const Text('一键删除预制数据'),
                     ),
                   ],
-                ),
-                if (logger.logFilePath != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: SelectableText(
-                      '日志文件: ${logger.logFilePath}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                Container(
-                  height: 200,
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: lines.isEmpty
-                      ? const Center(child: Text('暂无日志'))
-                      : ListView.builder(
-                          itemCount: lines.length,
-                          itemBuilder: (_, i) => SelectableText(
-                            lines[i],
-                            style: const TextStyle(
-                                fontFamily: 'monospace', fontSize: 11),
-                          ),
-                        ),
                 ),
               ],
             ),
           ),
-        );
-      },
+        ),
+        const SizedBox(height: 10),
+        const DebugLogsCard(),
+      ],
     );
   }
 }

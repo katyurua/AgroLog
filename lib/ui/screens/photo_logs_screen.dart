@@ -41,11 +41,12 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
       allTags.addAll(log.tags);
     }
 
+    final safePlantId = provider.plants.any((p) => p.id == _selectedPlantId) ? _selectedPlantId : null;
     final filtered = provider.photoLogs.where((log) {
       if (_selectedTag != null && !log.tags.contains(_selectedTag)) {
         return false;
       }
-      if (_selectedPlantId != null && log.plantId != _selectedPlantId) {
+      if (safePlantId != null && log.plantId != safePlantId) {
         return false;
       }
       return true;
@@ -63,7 +64,7 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                   children: [
                     Expanded(
                       child: DropdownButton<String?>(
-                        value: _selectedPlantId,
+                        value: safePlantId,
                         isExpanded: true,
                         isDense: true,
                         hint: const Text('全部植物'),
