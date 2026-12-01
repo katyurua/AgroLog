@@ -1,4 +1,4 @@
-name: Build AgroLog (Android & PC)
+name: Build & Release AgroLog (Android & PC)
 
 on:
   push:
@@ -6,6 +6,15 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release 版本号 (例如 v1.0.0)'
+        required: true
+        type: string
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
 
 jobs:
   test-and-analyze:
@@ -47,14 +56,12 @@ jobs:
           python3 - << 'EOF'
           import base64, os
 
-          # 1. Permissions
           manifest = 'android/app/src/main/AndroidManifest.xml'
           s = open(manifest, 'r', encoding='utf-8').read()
           if 'android.permission.INTERNET' not in s:
               s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <application')
               open(manifest, 'w', encoding='utf-8').write(s)
 
-          # 2. Keystore (use GitHub Secret if provided, else bundled agro_log_release.jks)
           ks_path = 'android/app/agro_log_release.jks'
           if os.environ.get('KEYSTORE_BASE64'):
               with open(ks_path, 'wb') as f:
@@ -63,7 +70,6 @@ jobs:
           key_alias = os.environ.get('KEY_ALIAS') or 'agro_log'
           key_pass = os.environ.get('KEY_PASSWORD') or 'agrolog2026'
 
-          # 3. Configure release signing in build.gradle
           bg = 'android/app/build.gradle'
           g = open(bg, 'r', encoding='utf-8').read()
           if 'signingConfigs {' not in g:
@@ -83,7 +89,14 @@ jobs:
           EOF
       - run: flutter pub get
       - name: Build Android APK (with retry on Maven 429)
-        run: flutter build apk --release || (sleep 15 && flutter build apk --release)
+        run: |
+          VER="${{ inputs.version }}"
+          VER="${VER#v}"
+          if [ -n "$VER" ]; then
+            flutter build apk --release --build-name="$VER" || (sleep 15 && flutter build apk --release --build-name="$VER")
+          else
+            flutter build apk --release || (sleep 15 && flutter build apk --release)
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: agro-log-android-apk
@@ -101,7 +114,16 @@ jobs:
           channel: 'stable'
       - run: flutter create --platforms=windows --project-name agro_log .
       - run: flutter pub get
-      - run: flutter build windows --release
+      - name: Build Windows Release
+        shell: bash
+        run: |
+          VER="${{ inputs.version }}"
+          VER="${VER#v}"
+          if [ -n "$VER" ]; then
+            flutter build windows --release --build-name="$VER"
+          else
+            flutter build windows --release
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: agro-log-windows
@@ -122,7 +144,15 @@ jobs:
           channel: 'stable'
       - run: flutter create --platforms=linux --project-name agro_log .
       - run: flutter pub get
-      - run: flutter build linux --release
+      - name: Build Linux Release
+        run: |
+          VER="${{ inputs.version }}"
+          VER="${VER#v}"
+          if [ -n "$VER" ]; then
+            flutter build linux --release --build-name="$VER"
+          else
+            flutter build linux --release
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: agro-log-linux
@@ -157,8 +187,47 @@ jobs:
               f.write(p)
           EOF
       - run: flutter pub get
-      - run: flutter build macos --release
+      - name: Build macOS Release
+        run: |
+          VER="${{ inputs.version }}"
+          VER="${VER#v}"
+          if [ -n "$VER" ]; then
+            flutter build macos --release --build-name="$VER"
+          else
+            flutter build macos --release
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: agro-log-macos
           path: build/macos/Build/Products/Release/agro_log.app
+
+  release:
+    needs: [build-android, build-windows, build-linux, build-macos]
+    if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist_raw
+
+      - name: Package release assets
+        run: |
+          mkdir -p dist_release
+          VER="${{ inputs.version }}"
+
+          cp dist_raw/agro-log-android-apk/app-release.apk "dist_release/agro-log-${VER}-android.apk"
+
+          (cd dist_raw/agro-log-windows && zip -r "../../dist_release/agro-log-${VER}-windows-x64.zip" .)
+          (cd dist_raw/agro-log-linux && tar -czf "../../dist_release/agro-log-${VER}-linux-x64.tar.gz" .)
+          (cd dist_raw && zip -r "../dist_release/agro-log-${VER}-macos.zip" agro-log-macos)
+
+          ls -lh dist_release/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version }}
+          name: AgroLog ${{ inputs.version }}
+          generate_release_notes: true
+          files: dist_release/*
