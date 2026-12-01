@@ -1,8 +1,11 @@
 import '../constants/nutrient_elements.dart';
 
-/// Result of nutrient calculation for one or more fertilization logs.
+/// Result of nutrient calculation for one or more fertilization logs,
+/// keeping macronutrient and secondary/micronutrient totals strictly separated.
 class NutrientSummary {
   final double totalFertilizerG;
+  final double macroFertilizerG;
+  final double microFertilizerG;
   final double nG;
   final double p2o5G;
   final double k2oG;
@@ -12,6 +15,8 @@ class NutrientSummary {
 
   const NutrientSummary({
     this.totalFertilizerG = 0,
+    this.macroFertilizerG = 0,
+    this.microFertilizerG = 0,
     this.nG = 0,
     this.p2o5G = 0,
     this.k2oG = 0,
@@ -20,6 +25,9 @@ class NutrientSummary {
     this.microElementsG = const {},
   });
 
+  double get microElementsTotalG =>
+      microElementsG.values.fold(0.0, (a, b) => a + b);
+
   NutrientSummary operator +(NutrientSummary other) {
     final mergedMicro = Map<String, double>.from(microElementsG);
     for (final entry in other.microElementsG.entries) {
@@ -27,6 +35,8 @@ class NutrientSummary {
     }
     return NutrientSummary(
       totalFertilizerG: totalFertilizerG + other.totalFertilizerG,
+      macroFertilizerG: macroFertilizerG + other.macroFertilizerG,
+      microFertilizerG: microFertilizerG + other.microFertilizerG,
       nG: nG + other.nG,
       p2o5G: p2o5G + other.p2o5G,
       k2oG: k2oG + other.k2oG,
@@ -40,16 +50,6 @@ class NutrientSummary {
 class NutrientCalculator {
   NutrientCalculator._();
 
-  /// Convert user-entered amount + unit into grams (massG).
-  ///
-  /// Supported [unit]:
-  /// - 'g': grams directly
-  /// - 'kg': kilograms * 1000
-  /// - 'mg': milligrams / 1000
-  /// - 'ml': milliliters * [densityGPerMl]
-  /// - 'L': liters * 1000 * [densityGPerMl]
-  /// - 'ratio' (or '倍'): dilution ratio (e.g. 1000 means 1:1000), requires [waterLiters]
-  /// - 'ppm': mg/L, requires [waterLiters]
   static double resolveMassGrams({
     required double amount,
     required String unit,
@@ -73,19 +73,16 @@ class NutrientCalculator {
       case '倍':
       case 'dilution':
         final liters = (waterLiters ?? 0) > 0 ? waterLiters! : 1.0;
-        // 1:amount dilution in liters -> (liters * 1000 ml) / amount
         final mlOrG = (liters * 1000.0) / amount;
         return mlOrG * safeDensity;
       case 'ppm':
         final liters = (waterLiters ?? 0) > 0 ? waterLiters! : 1.0;
-        // 1 ppm = 1 mg/L -> total mg = amount * liters -> g = mg / 1000
         return (amount * liters) / 1000.0;
       default:
         return amount;
     }
   }
 
-  /// Calculate NPK and elemental P/K from a macronutrient fertilizer application.
   static NutrientSummary calculateMacro({
     required double massGrams,
     required double nPercent,
@@ -109,6 +106,8 @@ class NutrientCalculator {
 
     return NutrientSummary(
       totalFertilizerG: massGrams,
+      macroFertilizerG: massGrams,
+      microFertilizerG: 0,
       nG: nG,
       p2o5G: p2o5G,
       k2oG: k2oG,
@@ -118,7 +117,6 @@ class NutrientCalculator {
     );
   }
 
-  /// Calculate secondary & micronutrient amounts from a micro-fertilizer application.
   static NutrientSummary calculateMicro({
     required double massGrams,
     required Map<String, double> elementPercents,
@@ -132,12 +130,12 @@ class NutrientCalculator {
     }
     return NutrientSummary(
       totalFertilizerG: massGrams,
+      macroFertilizerG: 0,
+      microFertilizerG: massGrams,
       microElementsG: microG,
     );
   }
 
-  /// Dilution calculator: given water volume (L) and dilution ratio (e.g. 1000 for 1:1000),
-  /// returns required product amount in ml (or g if density=1) and approximate ppm.
   static ({double productMlOrG, double approxPpm}) fromDilutionRatio({
     required double waterLiters,
     required double dilutionRatio,
@@ -150,8 +148,6 @@ class NutrientCalculator {
     return (productMlOrG: productMlOrG, approxPpm: approxPpm);
   }
 
-  /// PPM calculator: given water volume (L) and target ppm (mg/L),
-  /// returns required product mass in grams (or ml for density=1) and equivalent dilution ratio.
   static ({double productGrams, double equivalentRatio}) fromTargetPpm({
     required double waterLiters,
     required double targetPpm,

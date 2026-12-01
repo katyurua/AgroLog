@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../data/models/photo_log.dart';
 import '../../providers/agro_provider.dart';
 import '../../services/image_service.dart';
 
@@ -16,6 +17,7 @@ class PhotoLogsScreen extends StatefulWidget {
 class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
   String? _selectedTag;
   String? _selectedPlantId;
+  String _viewMode = 'grid'; // 'grid' | 'list' | 'gallery'
 
   static const List<String> _presetTags = [
     '落叶',
@@ -53,171 +55,103 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        ChoiceChip(
-                          label: const Text('全部标签'),
-                          selected: _selectedTag == null,
-                          onSelected: (_) =>
-                              setState(() => _selectedTag = null),
-                        ),
-                        const SizedBox(width: 6),
-                        ...allTags.map((tag) => Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: ChoiceChip(
-                                label: Text(tag),
-                                selected: _selectedTag == tag,
-                                onSelected: (sel) => setState(
-                                    () => _selectedTag = sel ? tag : null),
-                              ),
-                            )),
-                      ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButton<String?>(
+                        value: _selectedPlantId,
+                        isExpanded: true,
+                        isDense: true,
+                        hint: const Text('全部植物'),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                              value: null, child: Text('全部植物')),
+                          ...provider.plants.map((p) =>
+                              DropdownMenuItem<String?>(
+                                  value: p.id, child: Text(p.name))),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => _selectedPlantId = v),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                DropdownButton<String?>(
-                  value: _selectedPlantId,
-                  hint: const Text('全部植物'),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                        value: null, child: Text('全部植物')),
-                    ...provider.plants.map((p) => DropdownMenuItem<String?>(
-                        value: p.id, child: Text(p.name))),
+                    const SizedBox(width: 8),
+                    SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                            value: 'grid',
+                            icon: Icon(Icons.grid_view, size: 16),
+                            tooltip: '平铺缩略图'),
+                        ButtonSegment(
+                            value: 'list',
+                            icon: Icon(Icons.view_list, size: 16),
+                            tooltip: '图文列表'),
+                        ButtonSegment(
+                            value: 'gallery',
+                            icon: Icon(Icons.view_agenda_outlined, size: 16),
+                            tooltip: '大图画廊'),
+                      ],
+                      selected: {_viewMode},
+                      onSelectionChanged: (s) =>
+                          setState(() => _viewMode = s.first),
+                    ),
                   ],
-                  onChanged: (v) => setState(() => _selectedPlantId = v),
+                ),
+                const SizedBox(height: 6),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      ChoiceChip(
+                        visualDensity: VisualDensity.compact,
+                        label: const Text('全部标签',
+                            style: TextStyle(fontSize: 12)),
+                        selected: _selectedTag == null,
+                        onSelected: (_) => setState(() => _selectedTag = null),
+                      ),
+                      const SizedBox(width: 4),
+                      ...allTags.map((tag) => Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: ChoiceChip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(tag,
+                                  style: const TextStyle(fontSize: 12)),
+                              selected: _selectedTag == tag,
+                              onSelected: (sel) => setState(
+                                  () => _selectedTag = sel ? tag : null),
+                            ),
+                          )),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
           const Divider(height: 1),
           Expanded(
-            child: filtered.isEmpty
-                ? const Center(child: Text('暂无匹配的图像日志，点击右下角上传记录'))
-                : GridView.builder(
-                    padding: const EdgeInsets.all(12),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 250,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: 0.78,
-                    ),
-                    itemCount: filtered.length,
-                    itemBuilder: (_, idx) {
-                      final log = filtered[idx];
-                      final dt =
-                          DateTime.fromMillisecondsSinceEpoch(log.loggedAt);
-                      final plantName =
-                          log.plantId != null ? plantMap[log.plantId] : null;
-                      return Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: FutureBuilder<String>(
-                                future: ImageService.resolveLocalImagePath(
-                                    log.imageFilename),
-                                builder: (_, snap) {
-                                  if (!snap.hasData) {
-                                    return const Center(
-                                        child: CircularProgressIndicator());
-                                  }
-                                  final file = File(snap.data!);
-                                  if (!file.existsSync()) {
-                                    return const Center(
-                                      child: Padding(
-                                        padding: EdgeInsets.all(8),
-                                        child: Text('未同步图片',
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(fontSize: 12)),
-                                      ),
-                                    );
-                                  }
-                                  return InkWell(
-                                    onTap: () => _showFullImage(context, file),
-                                    child: Container(
-                                      width: double.infinity,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .surfaceContainerHighest,
-                                      child: Image.file(
-                                        file,
-                                        fit: BoxFit.contain,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${dateFmt.format(dt)}${plantName != null ? " · $plantName" : ""}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelMedium,
-                                        ),
-                                      ),
-                                      InkWell(
-                                        onTap: () =>
-                                            provider.deletePhotoLog(log.id),
-                                        child: const Padding(
-                                          padding: EdgeInsets.all(2),
-                                          child: Icon(Icons.delete_outline,
-                                              size: 16),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (log.caption.isNotEmpty) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      log.caption,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
-                                    ),
-                                  ],
-                                  if (log.tags.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      log.tags.map((t) => '#$t').join(' '),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
+            child: RefreshIndicator(
+              onRefresh: () => provider.syncNow(),
+              child: filtered.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: const [
+                        SizedBox(height: 120),
+                        Center(child: Text('暂无匹配的图像日志，点击右下角上传记录')),
+                      ],
+                    )
+                  : switch (_viewMode) {
+                      'list' => _buildListView(
+                          context, provider, filtered, plantMap, dateFmt),
+                      'gallery' => _buildGalleryView(
+                          context, provider, filtered, plantMap, dateFmt),
+                      _ => _buildGridView(
+                          context, provider, filtered, plantMap, dateFmt),
                     },
-                  ),
+            ),
           ),
         ],
       ),
@@ -229,29 +163,261 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
     );
   }
 
+  Widget _buildGridView(
+    BuildContext context,
+    AgroProvider provider,
+    List<PhotoLog> items,
+    Map<String, String> plantMap,
+    DateFormat dateFmt,
+  ) {
+    return GridView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(10),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 200,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.8,
+      ),
+      itemCount: items.length,
+      itemBuilder: (_, idx) {
+        final log = items[idx];
+        final dt = DateTime.fromMillisecondsSinceEpoch(log.loggedAt);
+        final plantName = log.plantId != null ? plantMap[log.plantId] : null;
+        return Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _PhotoThumbnail(
+                  filename: log.imageFilename,
+                  fit: BoxFit.contain,
+                  onTap: (file) => _showFullImage(context, file),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${dateFmt.format(dt)}${plantName != null ? " · $plantName" : ""}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => provider.deletePhotoLog(log.id),
+                          child: const Icon(Icons.delete_outline, size: 15),
+                        ),
+                      ],
+                    ),
+                    if (log.caption.isNotEmpty)
+                      Text(
+                        log.caption,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    if (log.tags.isNotEmpty)
+                      Text(
+                        log.tags.map((t) => '#$t').join(' '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildListView(
+    BuildContext context,
+    AgroProvider provider,
+    List<PhotoLog> items,
+    Map<String, String> plantMap,
+    DateFormat dateFmt,
+  ) {
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(10),
+      itemCount: items.length,
+      itemBuilder: (_, idx) {
+        final log = items[idx];
+        final dt = DateTime.fromMillisecondsSinceEpoch(log.loggedAt);
+        final plantName = log.plantId != null ? plantMap[log.plantId] : null;
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: SizedBox(
+                    width: 96,
+                    height: 96,
+                    child: _PhotoThumbnail(
+                      filename: log.imageFilename,
+                      fit: BoxFit.cover,
+                      onTap: (file) => _showFullImage(context, file),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            '${dateFmt.format(dt)}${plantName != null ? " · $plantName" : ""}',
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                          const Spacer(),
+                          InkWell(
+                            onTap: () => provider.deletePhotoLog(log.id),
+                            child: const Icon(Icons.delete_outline, size: 17),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        log.caption.isNotEmpty ? log.caption : '（无文字说明）',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      if (log.tags.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: log.tags
+                              .map((t) => Chip(
+                                    visualDensity: VisualDensity.compact,
+                                    label: Text('#$t',
+                                        style: const TextStyle(fontSize: 11)),
+                                  ))
+                              .toList(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildGalleryView(
+    BuildContext context,
+    AgroProvider provider,
+    List<PhotoLog> items,
+    Map<String, String> plantMap,
+    DateFormat dateFmt,
+  ) {
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(10),
+      itemCount: items.length,
+      itemBuilder: (_, idx) {
+        final log = items[idx];
+        final dt = DateTime.fromMillisecondsSinceEpoch(log.loggedAt);
+        final plantName = log.plantId != null ? plantMap[log.plantId] : null;
+        return Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 280,
+                width: double.infinity,
+                child: _PhotoThumbnail(
+                  filename: log.imageFilename,
+                  fit: BoxFit.contain,
+                  onTap: (file) => _showFullImage(context, file),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          '${dateFmt.format(dt)}${plantName != null ? " · $plantName" : ""}',
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        const Spacer(),
+                        Text('WebP ${log.imageWidth}x${log.imageHeight}',
+                            style: Theme.of(context).textTheme.bodySmall),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                          onPressed: () => provider.deletePhotoLog(log.id),
+                        ),
+                      ],
+                    ),
+                    if (log.caption.isNotEmpty) Text(log.caption),
+                    if (log.tags.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          log.tags.map((t) => '#$t').join(' '),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   void _showFullImage(BuildContext context, File file) {
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: Stack(
-          children: [
-            Center(
-              child: InteractiveViewer(
-                minScale: 0.5,
-                maxScale: 5.0,
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (ctx) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black54,
+            foregroundColor: Colors.white,
+            title: const Text('查看大图 (支持缩放与拖拽)'),
+          ),
+          body: SizedBox.expand(
+            child: InteractiveViewer(
+              minScale: 0.5,
+              maxScale: 6.0,
+              child: Center(
                 child: Image.file(file, fit: BoxFit.contain),
               ),
             ),
-            Positioned(
-              top: 16,
-              right: 16,
-              child: IconButton.filled(
-                onPressed: () => Navigator.pop(ctx),
-                icon: const Icon(Icons.close),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -388,6 +554,48 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PhotoThumbnail extends StatelessWidget {
+  final String filename;
+  final BoxFit fit;
+  final void Function(File file) onTap;
+
+  const _PhotoThumbnail({
+    required this.filename,
+    required this.fit,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String>(
+      future: ImageService.resolveLocalImagePath(filename),
+      builder: (_, snap) {
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final file = File(snap.data!);
+        if (!file.existsSync()) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('未同步图片',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12)),
+            ),
+          );
+        }
+        return InkWell(
+          onTap: () => onTap(file),
+          child: Container(
+            width: double.infinity,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: Image.file(file, fit: fit),
+          ),
+        );
+      },
     );
   }
 }

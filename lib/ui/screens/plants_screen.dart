@@ -33,8 +33,11 @@ class PlantsScreen extends StatelessWidget {
                 ],
               ),
             )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
+          : RefreshIndicator(
+              onRefresh: () => provider.syncNow(),
+              child: ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(10),
               itemCount: provider.plants.length,
               itemBuilder: (context, index) {
                 final plant = provider.plants[index];
@@ -45,7 +48,7 @@ class PlantsScreen extends StatelessWidget {
                     .length;
 
                 return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
+                  margin: const EdgeInsets.only(bottom: 6),
                   child: ListTile(
                     leading: CircleAvatar(
                       child: Text(
@@ -86,6 +89,7 @@ class PlantsScreen extends StatelessWidget {
                 );
               },
             ),
+          ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showPlantDialog(context),
         icon: const Icon(Icons.add),

@@ -5,7 +5,8 @@ import '../../providers/agro_provider.dart';
 import '../widgets/manual_application_dialog.dart';
 
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+  final ValueChanged<int>? onNavigateTab;
+  const DashboardScreen({super.key, this.onNavigateTab});
 
   @override
   Widget build(BuildContext context) {
@@ -14,7 +15,6 @@ class DashboardScreen extends StatelessWidget {
     final plantMap = {for (final p in provider.plants) p.id: p};
     final dateFmt = DateFormat('yyyy-MM-dd');
 
-    // Find plants currently in PHI safety interval
     final phiWarnings = <({String plantName, DateTime safeDate})>[];
     for (final plant in provider.plants) {
       final safeDate = provider.activeSafeHarvestDateForPlant(plant.id);
@@ -23,119 +23,152 @@ class DashboardScreen extends StatelessWidget {
       }
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (provider.syncStatusMessage.isNotEmpty)
-          Card(
-            color: Theme.of(context).colorScheme.secondaryContainer,
-            child: ListTile(
-              leading: const Icon(Icons.cloud_done_outlined),
-              title: Text(provider.syncStatusMessage),
-              subtitle: provider.lastSyncTime != null
-                  ? Text(
-                      '上次同步: ${DateFormat('yyyy-MM-dd HH:mm').format(provider.lastSyncTime!)}')
-                  : null,
-            ),
-          ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            _StatCard(
-              icon: Icons.eco,
-              label: '在管植物',
-              value: '${provider.plants.length}',
-            ),
-            _StatCard(
-              icon: Icons.check_circle_outline,
-              label: '待打卡方案',
-              value: '${duePlans.length}',
-              highlight: duePlans.isNotEmpty,
-            ),
-            _StatCard(
-              icon: Icons.warning_amber_rounded,
-              label: '安全间隔期预警',
-              value: '${phiWarnings.length}',
-              highlight: phiWarnings.isNotEmpty,
-            ),
-            _StatCard(
-              icon: Icons.photo_camera_outlined,
-              label: '图像日志',
-              value: '${provider.photoLogs.length}',
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            FilledButton.icon(
-              onPressed: provider.plants.isEmpty
-                  ? null
-                  : () => showDialog(
-                        context: context,
-                        builder: (_) => const ManualApplicationDialog(),
-                      ),
-              icon: const Icon(Icons.add_task),
-              label: const Text('手动记录施肥 / 用药'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        Text('待执行打卡方案 (${duePlans.length})',
-            style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        if (duePlans.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('暂无到期打卡任务，可在「植物管理」中为作物创建打卡方案。'),
-            ),
-          )
-        else
-          ...duePlans.map((plan) {
-            final plantName = plantMap[plan.plantId]?.name ?? '未知植物';
-            return Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: const Icon(Icons.notifications_active_outlined),
-                title: Text('$plantName · ${plan.title}'),
-                subtitle: Text(
-                    '${plan.inputNameSnapshot} | ${plan.dosageAmount} ${plan.dosageUnit} | 每 ${plan.intervalDays} 天'),
-                trailing: FilledButton(
-                  onPressed: () async {
-                    await provider.executeCarePlan(plan);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('已完成打卡: ${plan.title}')),
-                      );
-                    }
-                  },
-                  child: const Text('一键打卡'),
+    return RefreshIndicator(
+      onRefresh: () => provider.syncNow(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(10),
+        children: [
+          if (provider.syncStatusMessage.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Card(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => onNavigateTab?.call(5),
+                  child: ListTile(
+                    leading: const Icon(Icons.cloud_done_outlined, size: 20),
+                    title: Text(provider.syncStatusMessage,
+                        style: const TextStyle(fontSize: 13)),
+                    subtitle: provider.lastSyncTime != null
+                        ? Text(
+                            '上次同步: ${DateFormat('MM-dd HH:mm').format(provider.lastSyncTime!)} (点击查看同步设置)',
+                            style: const TextStyle(fontSize: 11),
+                          )
+                        : null,
+                    trailing: const Icon(Icons.chevron_right, size: 18),
+                  ),
                 ),
               ),
-            );
-          }),
-        if (phiWarnings.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Text('农药/调节剂安全间隔期 (PHI) 提醒',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          ...phiWarnings.map(
-            (w) => Card(
-              color: Theme.of(context).colorScheme.errorContainer,
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: Icon(Icons.health_and_safety,
-                    color: Theme.of(context).colorScheme.error),
-                title: Text('${w.plantName} 处于安全间隔期内'),
-                subtitle: Text('安全采收日期: ${dateFmt.format(w.safeDate)} 之后'),
+            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _StatCard(
+                icon: Icons.eco,
+                label: '在管植物',
+                value: '${provider.plants.length}',
+                onTap: () => onNavigateTab?.call(1),
+              ),
+              _StatCard(
+                icon: Icons.check_circle_outline,
+                label: '待打卡方案',
+                value: '${duePlans.length}',
+                highlight: duePlans.isNotEmpty,
+                onTap: () => onNavigateTab?.call(1),
+              ),
+              _StatCard(
+                icon: Icons.warning_amber_rounded,
+                label: '安全期预警',
+                value: '${phiWarnings.length}',
+                highlight: phiWarnings.isNotEmpty,
+                onTap: () => onNavigateTab?.call(1),
+              ),
+              _StatCard(
+                icon: Icons.photo_camera_outlined,
+                label: '图像日志',
+                value: '${provider.photoLogs.length}',
+                onTap: () => onNavigateTab?.call(4),
+              ),
+              _StatCard(
+                icon: Icons.science_outlined,
+                label: '肥药库',
+                value:
+                    '${provider.macroFertilizers.length + provider.microFertilizers.length + provider.growthRegulators.length + provider.pesticides.length}',
+                onTap: () => onNavigateTab?.call(2),
+              ),
+              _StatCard(
+                icon: Icons.bar_chart_outlined,
+                label: '施肥统计',
+                value: '${provider.applicationLogs.length}条',
+                onTap: () => onNavigateTab?.call(3),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              FilledButton.icon(
+                onPressed: provider.plants.isEmpty
+                    ? null
+                    : () => showDialog(
+                          context: context,
+                          builder: (_) => const ManualApplicationDialog(),
+                        ),
+                icon: const Icon(Icons.add_task, size: 18),
+                label: const Text('手动记录施肥 / 用药'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text('待执行打卡方案 (${duePlans.length})',
+              style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          if (duePlans.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('暂无到期打卡任务，可在「植物」中为作物创建打卡方案。',
+                    style: TextStyle(fontSize: 13)),
+              ),
+            )
+          else
+            ...duePlans.map((plan) {
+              final plantName = plantMap[plan.plantId]?.name ?? '未知植物';
+              return Card(
+                margin: const EdgeInsets.only(bottom: 6),
+                child: ListTile(
+                  leading: const Icon(Icons.notifications_active_outlined,
+                      size: 20),
+                  title: Text('$plantName · ${plan.title}'),
+                  subtitle: Text(
+                      '${plan.inputNameSnapshot} | ${plan.dosageAmount} ${plan.dosageUnit} | 每 ${plan.intervalDays} 天'),
+                  trailing: FilledButton.tonal(
+                    onPressed: () async {
+                      await provider.executeCarePlan(plan);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('已完成打卡: ${plan.title}')),
+                        );
+                      }
+                    },
+                    child: const Text('一键打卡'),
+                  ),
+                ),
+              );
+            }),
+          if (phiWarnings.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('农药/调节剂安全间隔期 (PHI) 提醒',
+                style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 6),
+            ...phiWarnings.map(
+              (w) => Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                margin: const EdgeInsets.only(bottom: 6),
+                child: ListTile(
+                  leading: Icon(Icons.health_and_safety,
+                      color: Theme.of(context).colorScheme.error),
+                  title: Text('${w.plantName} 处于安全间隔期内'),
+                  subtitle: Text('安全采收日期: ${dateFmt.format(w.safeDate)} 之后'),
+                ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -145,31 +178,50 @@ class _StatCard extends StatelessWidget {
   final String label;
   final String value;
   final bool highlight;
+  final VoidCallback? onTap;
 
   const _StatCard({
     required this.icon,
     required this.label,
     required this.value,
     this.highlight = false,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return SizedBox(
-      width: 170,
+      width: 145,
       child: Card(
         color: highlight ? cs.primaryContainer : null,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: cs.primary),
-              const SizedBox(height: 8),
-              Text(value, style: Theme.of(context).textTheme.headlineSmall),
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
-            ],
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              children: [
+                Icon(icon, color: cs.primary, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(value,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                      Text(label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

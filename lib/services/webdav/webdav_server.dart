@@ -16,6 +16,7 @@ class LocalWebDavServer {
   int _port = 8080;
   String _username = '';
   String _password = '';
+  void Function()? _onDataChanged;
 
   bool get isRunning => _server != null;
   int get port => _port;
@@ -26,12 +27,14 @@ class LocalWebDavServer {
     int port = 8080,
     String username = '',
     String password = '',
+    void Function()? onDataChanged,
   }) async {
     await stop();
     _rootDir = p.normalize(rootDir);
     _port = port;
     _username = username;
     _password = password;
+    _onDataChanged = onDataChanged;
 
     final dir = Directory(_rootDir!);
     if (!await dir.exists()) {
@@ -43,7 +46,8 @@ class LocalWebDavServer {
         .addHandler(_handleRequest);
 
     _server = await shelf_io.serve(handler, InternetAddress.anyIPv4, _port);
-    AppLogger.instance.info('WebDAVServer', 'WebDAV 服务端已启动: port=$_port, root=$_rootDir');
+    AppLogger.instance.info(
+        'WebDAVServer', 'WebDAV 服务端已启动: port=$_port, root=$_rootDir');
   }
 
   Future<void> stop() async {
@@ -54,7 +58,6 @@ class LocalWebDavServer {
     }
   }
 
-  /// Returns non-loopback IPv4 addresses of this PC for easy connection from Android.
   static Future<List<String>> getLocalIpAddresses() async {
     final ips = <String>[];
     try {
@@ -69,9 +72,7 @@ class LocalWebDavServer {
           }
         }
       }
-    } catch (_) {
-      // Ignore network interface enumeration errors
-    }
+    } catch (_) {}
     return ips;
   }
 
@@ -110,9 +111,16 @@ class LocalWebDavServer {
     return target;
   }
 
+  void _notifyIfDataPath(String urlPath) {
+    if (urlPath.contains('/items/') || urlPath.contains('/resources/')) {
+      _onDataChanged?.call();
+    }
+  }
+
   Future<Response> _handleRequest(Request request) async {
     final method = request.method.toUpperCase();
-    final targetPath = _resolveSafePath(request.requestedUri.path);
+    final urlPath = request.requestedUri.path;
+    final targetPath = _resolveSafePath(urlPath);
     if (targetPath == null) {
       return Response.forbidden('Invalid path');
     }
@@ -182,6 +190,7 @@ class LocalWebDavServer {
         final data = builder.toBytes();
         await file.writeAsBytes(data, flush: true);
         final stat = await file.stat();
+        _notifyIfDataPath(urlPath);
         return Response(
           existed ? 204 : 201,
           headers: {'ETag': _computeEtag(stat)},
@@ -191,6 +200,7 @@ class LocalWebDavServer {
         final file = File(targetPath);
         if (await file.exists()) {
           await file.delete();
+          _notifyIfDataPath(urlPath);
           return Response(204);
         }
         final dir = Directory(targetPath);
@@ -209,6 +219,7 @@ class LocalWebDavServer {
         final file = File(targetPath);
         if (await file.exists()) {
           await file.rename(destPath);
+          _notifyIfDataPath(urlPath);
           return Response(201);
         }
         final dir = Directory(targetPath);

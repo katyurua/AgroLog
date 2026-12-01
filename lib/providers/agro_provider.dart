@@ -27,6 +27,7 @@ class AgroProvider extends ChangeNotifier {
   bool isSyncing = false;
   int pendingImageTasks = 0;
   Timer? _autoSyncTimer;
+  Timer? _periodicSyncTimer;
   String syncStatusMessage = '';
   DateTime? lastSyncTime;
 
@@ -44,7 +45,14 @@ class AgroProvider extends ChangeNotifier {
   String? selectedAnalyticsPlantId; // null = 全部植物, default = 最近施肥作物
   late DateTime chartStartDate;
   late DateTime chartEndDate;
+  int annualBoardYear = DateTime.now().year;
   NutrientSummary currentNutrientSummary = const NutrientSummary();
+  List<MonthlyNutrientPoint> monthlyTrend = [];
+  List<AnnualPlantTotal> annualPlantTotals = [];
+
+  // Appearance & Sync settings
+  String themeModeSetting = 'system'; // 'system' | 'light' | 'dark' | 'oled'
+  int autoSyncIntervalSeconds = 60; // 0 = off, 15, 30, 60, 300, 900
 
   // Image settings
   int imageMaxDimension = 1600;
@@ -72,7 +80,6 @@ class AgroProvider extends ChangeNotifier {
   bool get isDesktop =>
       Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
-
   void _scheduleAutoSync() {
     if (!webDavServer.isRunning && webdavUrl.isEmpty) return;
     _autoSyncTimer?.cancel();
@@ -83,9 +90,35 @@ class AgroProvider extends ChangeNotifier {
     });
   }
 
+  void _onRemoteServerWrite() {
+    // Ignore writes caused by PC's own ongoing syncNow()
+    if (isSyncing) return;
+    AppLogger.instance.info('WebDAVServer', '检测到远端写入变更，准备自动拉取同步...');
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (!isSyncing) {
+        syncNow();
+      }
+    });
+  }
+
+  void _restartPeriodicSyncTimer() {
+    _periodicSyncTimer?.cancel();
+    if (autoSyncIntervalSeconds <= 0) return;
+    _periodicSyncTimer = Timer.periodic(
+      Duration(seconds: autoSyncIntervalSeconds),
+      (_) {
+        if (!isSyncing && (webdavUrl.isNotEmpty || webDavServer.isRunning)) {
+          syncNow();
+        }
+      },
+    );
+  }
+
   @override
   void dispose() {
     _autoSyncTimer?.cancel();
+    _periodicSyncTimer?.cancel();
     webDavServer.stop();
     super.dispose();
   }
@@ -97,7 +130,6 @@ class AgroProvider extends ChangeNotifier {
     await _loadSettings();
     await refreshAll();
 
-    // Default analytics plant to most recently fertilized plant
     final recentPlantId = await repo.getMostRecentlyFertilizedPlantId();
     if (recentPlantId != null &&
         plants.any((p) => p.id == recentPlantId)) {
@@ -113,6 +145,7 @@ class AgroProvider extends ChangeNotifier {
         await startWebDavServer();
       }
     }
+    _restartPeriodicSyncTimer();
 
     isLoading = false;
     notifyListeners();
@@ -128,6 +161,11 @@ class AgroProvider extends ChangeNotifier {
     chartEndDate = endStr != null
         ? DateTime.fromMillisecondsSinceEpoch(int.parse(endStr))
         : now;
+
+    themeModeSetting = await repo.getSetting('theme_mode') ?? 'system';
+    autoSyncIntervalSeconds =
+        int.tryParse(await repo.getSetting('auto_sync_interval_sec') ?? '') ??
+            60;
 
     imageMaxDimension =
         int.tryParse(await repo.getSetting('image_max_dim') ?? '') ?? 1600;
@@ -151,6 +189,19 @@ class AgroProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> setThemeMode(String mode) async {
+    themeModeSetting = mode;
+    await repo.setSetting('theme_mode', mode);
+    notifyListeners();
+  }
+
+  Future<void> setAutoSyncInterval(int seconds) async {
+    autoSyncIntervalSeconds = seconds;
+    await repo.setSetting('auto_sync_interval_sec', seconds.toString());
+    _restartPeriodicSyncTimer();
+    notifyListeners();
+  }
+
   Future<void> refreshAll() async {
     macroFertilizers = await repo.getMacroFertilizers();
     microFertilizers = await repo.getMicroFertilizers();
@@ -169,6 +220,12 @@ class AgroProvider extends ChangeNotifier {
   Future<void> setAnalyticsPlant(String? plantId) async {
     selectedAnalyticsPlantId = plantId;
     await refreshAnalytics();
+  }
+
+  Future<void> setAnnualBoardYear(int year) async {
+    annualBoardYear = year;
+    annualPlantTotals = await repo.computeAnnualPlantTotals(annualBoardYear);
+    notifyListeners();
   }
 
   Future<void> setAnalyticsDateRange(DateTime start, DateTime end) async {
@@ -196,6 +253,12 @@ class AgroProvider extends ChangeNotifier {
       startDate: chartStartDate,
       endDate: chartEndDate,
     );
+    monthlyTrend = await repo.computeMonthlyNutrientTrend(
+      plantId: selectedAnalyticsPlantId,
+      startDate: chartStartDate,
+      endDate: chartEndDate,
+    );
+    annualPlantTotals = await repo.computeAnnualPlantTotals(annualBoardYear);
     notifyListeners();
   }
 
@@ -277,7 +340,6 @@ class AgroProvider extends ChangeNotifier {
     _scheduleAutoSync();
   }
 
-  /// One-tap check-in from a CarePlan.
   Future<void> executeCarePlan(CarePlan plan, {DateTime? executedAt}) async {
     final nowDt = executedAt ?? DateTime.now();
     await recordApplication(
@@ -297,9 +359,9 @@ class AgroProvider extends ChangeNotifier {
       updatedAt: repo.nowMs(),
     ));
     await refreshAll();
+    _scheduleAutoSync();
   }
 
-  /// Manual or check-in application recording with exact mass & PHI computation.
   Future<void> recordApplication({
     required String plantId,
     String? carePlanId,
@@ -388,7 +450,6 @@ class AgroProvider extends ChangeNotifier {
 
   // ---------------- Photo Logs (Non-blocking WebP) ----------------
 
-  /// Starts image downscaling & WebP encoding asynchronously without blocking UI.
   void addPhotoLogNonBlocking({
     required String sourceImagePath,
     required String caption,
@@ -422,7 +483,7 @@ class AgroProvider extends ChangeNotifier {
         );
         await repo.savePhotoLog(photoLog);
         await refreshAll();
-    _scheduleAutoSync();
+        _scheduleAutoSync();
       } catch (e, st) {
         AppLogger.instance.error('PhotoLog', '后台处理图像失败', e, st);
       } finally {
@@ -452,7 +513,6 @@ class AgroProvider extends ChangeNotifier {
     _scheduleAutoSync();
   }
 
-  /// Active PHI warnings per plant
   DateTime? activeSafeHarvestDateForPlant(String plantId) {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     int maxSafe = 0;
@@ -521,6 +581,7 @@ class AgroProvider extends ChangeNotifier {
       port: serverPort,
       username: serverUser,
       password: serverPass,
+      onDataChanged: _onRemoteServerWrite,
     );
     localIps = await LocalWebDavServer.getLocalIpAddresses();
     if (webdavUrl.isEmpty ||
@@ -542,6 +603,7 @@ class AgroProvider extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+    if (isSyncing) return null;
     isSyncing = true;
     syncStatusMessage = '正在连接 WebDAV...';
     notifyListeners();
@@ -560,7 +622,10 @@ class AgroProvider extends ChangeNotifier {
         },
       );
       lastSyncTime = result.completedAt;
-      AppLogger.instance.info('WebDAVSync', '同步成功: 上传=${result.uploadedItems}, 下载=${result.downloadedItems}, 图片+${result.uploadedResources}/-${result.downloadedResources}');
+      AppLogger.instance.info(
+        'WebDAVSync',
+        '同步成功: 上传=${result.uploadedItems}, 下载=${result.downloadedItems}, 图片+${result.uploadedResources}/-${result.downloadedResources}',
+      );
       syncStatusMessage =
           '同步完成: 上传 ${result.uploadedItems} 条 / 下载 ${result.downloadedItems} 条, 图片 +${result.uploadedResources}/-${result.downloadedResources}';
       await refreshAll();

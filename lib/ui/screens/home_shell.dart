@@ -18,14 +18,9 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
 
-  static const _screens = [
-    DashboardScreen(),
-    PlantsScreen(),
-    InputsScreen(),
-    AnalyticsScreen(),
-    PhotoLogsScreen(),
-    SettingsSyncScreen(),
-  ];
+  void _navigateToTab(int index) {
+    setState(() => _selectedIndex = index);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,20 +42,32 @@ class _HomeShellState extends State<HomeShell> {
       );
     }
 
+    final screens = [
+      DashboardScreen(onNavigateTab: _navigateToTab),
+      const PlantsScreen(),
+      const InputsScreen(),
+      const AnalyticsScreen(),
+      const PhotoLogsScreen(),
+      const SettingsSyncScreen(),
+    ];
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AgroLog 农艺与园艺记录'),
+        toolbarHeight: 48,
+        title: const Text('AgroLog 农艺与园艺记录', style: TextStyle(fontSize: 17)),
         actions: [
           if (provider.pendingImageTasks > 0)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Chip(
+                visualDensity: VisualDensity.compact,
                 avatar: const SizedBox(
-                  width: 14,
-                  height: 14,
+                  width: 12,
+                  height: 12,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                label: Text('处理图片 (${provider.pendingImageTasks})'),
+                label: Text('处理图片 (${provider.pendingImageTasks})',
+                    style: const TextStyle(fontSize: 11)),
               ),
             ),
           IconButton(
@@ -68,13 +75,13 @@ class _HomeShellState extends State<HomeShell> {
             onPressed: provider.isSyncing ? null : () => provider.syncNow(),
             icon: provider.isSyncing
                 ? const SizedBox(
-                    width: 20,
-                    height: 20,
+                    width: 18,
+                    height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.sync),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       body: isWide
@@ -82,52 +89,52 @@ class _HomeShellState extends State<HomeShell> {
               children: [
                 NavigationRail(
                   selectedIndex: _selectedIndex,
-                  onDestinationSelected: (i) =>
-                      setState(() => _selectedIndex = i),
+                  onDestinationSelected: _navigateToTab,
                   labelType: NavigationRailLabelType.all,
                   destinations: const [
                     NavigationRailDestination(
                       icon: Icon(Icons.dashboard_outlined),
                       selectedIcon: Icon(Icons.dashboard),
-                      label: Text('今日概览'),
+                      label: Text('概览'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.eco_outlined),
                       selectedIcon: Icon(Icons.eco),
-                      label: Text('植物管理'),
+                      label: Text('植物'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.science_outlined),
                       selectedIcon: Icon(Icons.science),
-                      label: Text('肥药库'),
+                      label: Text('肥药'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.bar_chart_outlined),
                       selectedIcon: Icon(Icons.bar_chart),
-                      label: Text('施肥统计'),
+                      label: Text('统计'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.photo_library_outlined),
                       selectedIcon: Icon(Icons.photo_library),
-                      label: Text('图像日志'),
+                      label: Text('图志'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.sync_outlined),
                       selectedIcon: Icon(Icons.sync),
-                      label: Text('同步设置'),
+                      label: Text('同步'),
                     ),
                   ],
                 ),
                 const VerticalDivider(width: 1),
-                Expanded(child: _screens[_selectedIndex]),
+                Expanded(child: screens[_selectedIndex]),
               ],
             )
-          : _screens[_selectedIndex],
+          : screens[_selectedIndex],
       bottomNavigationBar: isWide
           ? null
           : NavigationBar(
+              height: 60,
               selectedIndex: _selectedIndex,
-              onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+              onDestinationSelected: _navigateToTab,
               destinations: const [
                 NavigationDestination(
                     icon: Icon(Icons.dashboard_outlined), label: '概览'),

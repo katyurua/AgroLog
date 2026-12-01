@@ -14,6 +14,30 @@ import '../models/photo_log.dart';
 import '../models/plant.dart';
 import '../models/sync_entity.dart';
 
+class MonthlyNutrientPoint {
+  final String monthKey; // e.g. '2026-01'
+  final String label; // e.g. '1月'
+  final NutrientSummary summary;
+
+  const MonthlyNutrientPoint({
+    required this.monthKey,
+    required this.label,
+    required this.summary,
+  });
+}
+
+class AnnualPlantTotal {
+  final String plantId;
+  final String plantName;
+  final NutrientSummary summary;
+
+  const AnnualPlantTotal({
+    required this.plantId,
+    required this.plantName,
+    required this.summary,
+  });
+}
+
 class AgroRepository {
   final DatabaseHelper _dbHelper;
   final Uuid _uuid = const Uuid();
@@ -226,7 +250,6 @@ class AgroRepository {
     await _softDelete('application_logs', id);
   }
 
-  /// Returns the plantId of the most recently fertilized crop/plant.
   Future<String?> getMostRecentlyFertilizedPlantId() async {
     final db = await _db;
     final rows = await db.query(
@@ -304,25 +327,11 @@ class AgroRepository {
 
   // ---------------- Nutrient Aggregation ----------------
 
-  Future<NutrientSummary> computeNutrientSummary({
-    required String? plantId,
-    required DateTime startDate,
-    required DateTime endDate,
-  }) async {
-    final startMs = DateTime(startDate.year, startDate.month, startDate.day)
-        .millisecondsSinceEpoch;
-    final endMs =
-        DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59, 999)
-            .millisecondsSinceEpoch;
-
-    final logs = await getApplicationLogs(
-      plantId: plantId,
-      startMs: startMs,
-      endMs: endMs,
-    );
-    final macros = {for (final m in await getMacroFertilizers()) m.id: m};
-    final micros = {for (final m in await getMicroFertilizers()) m.id: m};
-
+  NutrientSummary _summarizeLogs(
+    List<ApplicationLog> logs,
+    Map<String, MacroFertilizer> macros,
+    Map<String, MicroFertilizer> micros,
+  ) {
     var total = const NutrientSummary();
     for (final log in logs) {
       if (log.inputType == 'macro_fertilizer') {
@@ -351,6 +360,104 @@ class AgroRepository {
     return total;
   }
 
+  Future<NutrientSummary> computeNutrientSummary({
+    required String? plantId,
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    final startMs = DateTime(startDate.year, startDate.month, startDate.day)
+        .millisecondsSinceEpoch;
+    final endMs =
+        DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59, 999)
+            .millisecondsSinceEpoch;
+
+    final logs = await getApplicationLogs(
+      plantId: plantId,
+      startMs: startMs,
+      endMs: endMs,
+    );
+    final macros = {for (final m in await getMacroFertilizers()) m.id: m};
+    final micros = {for (final m in await getMicroFertilizers()) m.id: m};
+    return _summarizeLogs(logs, macros, micros);
+  }
+
+  Future<List<MonthlyNutrientPoint>> computeMonthlyNutrientTrend({
+    required String? plantId,
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    final startMs = DateTime(startDate.year, startDate.month, startDate.day)
+        .millisecondsSinceEpoch;
+    final endMs =
+        DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59, 999)
+            .millisecondsSinceEpoch;
+
+    final logs = await getApplicationLogs(
+      plantId: plantId,
+      startMs: startMs,
+      endMs: endMs,
+    );
+    final macros = {for (final m in await getMacroFertilizers()) m.id: m};
+    final micros = {for (final m in await getMicroFertilizers()) m.id: m};
+
+    final grouped = <String, List<ApplicationLog>>{};
+    var cursor = DateTime(startDate.year, startDate.month, 1);
+    final endMonth = DateTime(endDate.year, endDate.month, 1);
+    while (!cursor.isAfter(endMonth)) {
+      final key =
+          '${cursor.year}-${cursor.month.toString().padLeft(2, '0')}';
+      grouped[key] = [];
+      cursor = DateTime(cursor.year, cursor.month + 1, 1);
+    }
+
+    for (final log in logs) {
+      final dt = DateTime.fromMillisecondsSinceEpoch(log.appliedAt);
+      final key = '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
+      grouped.putIfAbsent(key, () => []).add(log);
+    }
+
+    final keys = grouped.keys.toList()..sort();
+    return keys.map((key) {
+      final monthNum = int.parse(key.split('-')[1]);
+      return MonthlyNutrientPoint(
+        monthKey: key,
+        label: '$monthNum月',
+        summary: _summarizeLogs(grouped[key]!, macros, micros),
+      );
+    }).toList();
+  }
+
+  Future<List<AnnualPlantTotal>> computeAnnualPlantTotals(int year) async {
+    final startMs = DateTime(year, 1, 1).millisecondsSinceEpoch;
+    final endMs =
+        DateTime(year, 12, 31, 23, 59, 59, 999).millisecondsSinceEpoch;
+
+    final plants = await getPlants();
+    final plantNames = {for (final p in plants) p.id: p.name};
+    final logs = await getApplicationLogs(startMs: startMs, endMs: endMs);
+    final macros = {for (final m in await getMacroFertilizers()) m.id: m};
+    final micros = {for (final m in await getMicroFertilizers()) m.id: m};
+
+    final byPlant = <String, List<ApplicationLog>>{};
+    for (final log in logs) {
+      if (log.isFertilizer) {
+        byPlant.putIfAbsent(log.plantId, () => []).add(log);
+      }
+    }
+
+    final result = byPlant.entries.map((entry) {
+      return AnnualPlantTotal(
+        plantId: entry.key,
+        plantName: plantNames[entry.key] ?? '未知植物',
+        summary: _summarizeLogs(entry.value, macros, micros),
+      );
+    }).toList();
+
+    result.sort((a, b) =>
+        b.summary.totalFertilizerG.compareTo(a.summary.totalFertilizerG));
+    return result;
+  }
+
   // ---------------- Sync Helpers ----------------
 
   Future<void> _softDelete(String table, String id) async {
@@ -364,19 +471,6 @@ class AgroRepository {
     );
   }
 
-  static const List<String> syncTables = [
-    'macro_fertilizers',
-    'micro_fertilizers',
-    'growth_regulators',
-    'pesticides',
-    'plants',
-    'care_plans',
-    'application_logs',
-    'photo_logs',
-    'harvest_logs',
-  ];
-
-  /// Returns ALL local entities (including soft-deleted tombstones) for WebDAV sync.
   Future<List<SyncEntity>> getAllSyncEntities() async {
     final db = await _db;
     final result = <SyncEntity>[];

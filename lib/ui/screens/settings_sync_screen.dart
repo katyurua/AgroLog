@@ -51,22 +51,47 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
     final provider = context.watch<AgroProvider>();
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(10),
       children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('外观与主题模式',
+                    style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'system', label: Text('跟随系统')),
+                    ButtonSegment(value: 'light', label: Text('浅色')),
+                    ButtonSegment(value: 'dark', label: Text('深色')),
+                    ButtonSegment(value: 'oled', label: Text('OLED 纯黑')),
+                  ],
+                  selected: {provider.themeModeSetting},
+                  onSelectionChanged: (s) => provider.setThemeMode(s.first),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
         if (provider.isDesktop) ...[
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.dns_outlined),
+                      const Icon(Icons.dns_outlined, size: 20),
                       const SizedBox(width: 8),
-                      Text('PC 端内置 WebDAV 服务端',
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const Spacer(),
+                      Expanded(
+                        child: Text('PC 端内置 WebDAV 服务端',
+                            style: Theme.of(context).textTheme.titleSmall),
+                      ),
                       Switch(
                         value: provider.serverEnabled,
                         onChanged: (val) async {
@@ -86,25 +111,27 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                     ],
                   ),
                   const Text(
-                    '开启后，手机端可通过局域网直接同步数据与 WebP 图像（类似 Joplin WebDAV 模式）。',
+                    '开启后支持手机端直接双向同步，手机上传新数据或图片时 PC 会自动检测并拉取。',
+                    style: TextStyle(fontSize: 12),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       SizedBox(
-                        width: 110,
+                        width: 90,
                         child: TextField(
                           controller: _srvPortCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: '端口'),
+                          decoration: const InputDecoration(
+                              labelText: '端口', isDense: true),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: TextField(
                           controller: _srvUserCtrl,
-                          decoration:
-                              const InputDecoration(labelText: '用户名 (可选)'),
+                          decoration: const InputDecoration(
+                              labelText: '用户名 (可选)', isDense: true),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -112,13 +139,13 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                         child: TextField(
                           controller: _srvPassCtrl,
                           obscureText: true,
-                          decoration:
-                              const InputDecoration(labelText: '密码 (可选)'),
+                          decoration: const InputDecoration(
+                              labelText: '密码 (可选)', isDense: true),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   FilledButton.tonal(
                     onPressed: () async {
                       final port =
@@ -139,19 +166,20 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                   ),
                   if (provider.webDavServer.isRunning &&
                       provider.localIps.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     const Text('手机端可填写以下同步地址：',
-                        style: TextStyle(fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 6),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600, fontSize: 12)),
                     ...provider.localIps.map((ip) {
                       final url =
                           'http://$ip:${provider.webDavServer.port}/AgroLog';
                       return ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        title: SelectableText(url),
+                        title: SelectableText(url,
+                            style: const TextStyle(fontSize: 13)),
                         trailing: IconButton(
-                          icon: const Icon(Icons.copy, size: 18),
+                          icon: const Icon(Icons.copy, size: 16),
                           onPressed: () {
                             Clipboard.setData(ClipboardData(text: url));
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -166,26 +194,27 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
         ],
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.sync),
+                    const Icon(Icons.sync, size: 20),
                     const SizedBox(width: 8),
                     Text('WebDAV 数据同步客户端 (Joplin 模式)',
-                        style: Theme.of(context).textTheme.titleMedium),
+                        style: Theme.of(context).textTheme.titleSmall),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 TextField(
                   controller: _urlCtrl,
                   decoration: const InputDecoration(
+                    isDense: true,
                     labelText: 'WebDAV 地址',
                     hintText: 'http://192.168.1.10:8080/AgroLog',
                   ),
@@ -196,7 +225,8 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                     Expanded(
                       child: TextField(
                         controller: _userCtrl,
-                        decoration: const InputDecoration(labelText: '用户名'),
+                        decoration: const InputDecoration(
+                            labelText: '用户名', isDense: true),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -204,12 +234,32 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                       child: TextField(
                         controller: _passCtrl,
                         obscureText: true,
-                        decoration: const InputDecoration(labelText: '密码'),
+                        decoration: const InputDecoration(
+                            labelText: '密码', isDense: true),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int>(
+                  value: provider.autoSyncIntervalSeconds,
+                  decoration: const InputDecoration(
+                    labelText: '定时自动同步频率',
+                    isDense: true,
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 0, child: Text('关闭定时自动同步')),
+                    DropdownMenuItem(value: 15, child: Text('每 15 秒')),
+                    DropdownMenuItem(value: 30, child: Text('每 30 秒')),
+                    DropdownMenuItem(value: 60, child: Text('每 1 分钟 (默认)')),
+                    DropdownMenuItem(value: 300, child: Text('每 5 分钟')),
+                    DropdownMenuItem(value: 900, child: Text('每 15 分钟')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) provider.setAutoSyncInterval(v);
+                  },
+                ),
+                const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -250,13 +300,13 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                               );
                               await provider.syncNow();
                             },
-                      icon: const Icon(Icons.sync),
+                      icon: const Icon(Icons.sync, size: 18),
                       label: const Text('立即双向同步'),
                     ),
                   ],
                 ),
                 if (provider.syncStatusMessage.isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Text(provider.syncStatusMessage,
                       style: Theme.of(context).textTheme.bodySmall),
                 ],
@@ -264,19 +314,20 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('图像日志 WebP 压缩设置',
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 10),
+                    style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 8),
                 DropdownButtonFormField<int>(
                   value: provider.imageMaxDimension,
-                  decoration: const InputDecoration(labelText: '最大边长分辨率'),
+                  decoration: const InputDecoration(
+                      labelText: '最大边长分辨率', isDense: true),
                   items: const [
                     DropdownMenuItem(value: 1024, child: Text('1024 px')),
                     DropdownMenuItem(value: 1280, child: Text('1280 px')),
@@ -290,8 +341,9 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                     }
                   },
                 ),
-                const SizedBox(height: 12),
-                Text('WebP 压缩质量: ${provider.imageQuality}%'),
+                const SizedBox(height: 8),
+                Text('WebP 压缩质量: ${provider.imageQuality}%',
+                    style: const TextStyle(fontSize: 13)),
                 Slider(
                   value: provider.imageQuality.toDouble(),
                   min: 50,
@@ -305,7 +357,7 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
         Card(
           child: ListTile(
             leading: const Icon(Icons.download_outlined),
@@ -328,7 +380,7 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
             },
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
         _DebugLogsCard(),
       ],
     );
@@ -345,20 +397,27 @@ class _DebugLogsCard extends StatelessWidget {
         final lines = logger.lines.reversed.take(120).toList();
         return Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Icon(Icons.bug_report_outlined),
-                    const SizedBox(width: 8),
-                    Text('系统运行日志 (Debugging)',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const Spacer(),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.bug_report_outlined, size: 18),
+                        const SizedBox(width: 6),
+                        Text('系统运行日志 (Debugging)',
+                            style: Theme.of(context).textTheme.titleSmall),
+                      ],
+                    ),
                     TextButton.icon(
-                      icon: const Icon(Icons.copy, size: 16),
-                      label: const Text('复制日志'),
+                      icon: const Icon(Icons.copy, size: 15),
+                      label: const Text('复制'),
                       onPressed: () {
                         Clipboard.setData(
                             ClipboardData(text: logger.exportText()));
@@ -375,16 +434,16 @@ class _DebugLogsCard extends StatelessWidget {
                 ),
                 if (logger.logFilePath != null)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: 6),
                     child: SelectableText(
                       '日志文件: ${logger.logFilePath}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 Container(
-                  height: 220,
+                  height: 200,
                   width: double.infinity,
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(8),
