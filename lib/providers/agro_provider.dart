@@ -232,15 +232,6 @@ class AgroProvider extends ChangeNotifier {
   Future<void> setAnnualBoardYear(int year) async {
     annualBoardYear = year;
     annualPlantTotals = await repo.computeAnnualPlantTotals(annualBoardYear);
-    final startMs = DateTime(chartStartDate.year, chartStartDate.month, chartStartDate.day)
-        .millisecondsSinceEpoch;
-    final endMs = DateTime(chartEndDate.year, chartEndDate.month, chartEndDate.day, 23, 59, 59, 999)
-        .millisecondsSinceEpoch;
-    analyticsRawLogs = await repo.getApplicationLogs(
-      plantId: selectedAnalyticsPlantId,
-      startMs: startMs,
-      endMs: endMs,
-    );
     notifyListeners();
   }
 
@@ -275,6 +266,19 @@ class AgroProvider extends ChangeNotifier {
       endDate: chartEndDate,
     );
     annualPlantTotals = await repo.computeAnnualPlantTotals(annualBoardYear);
+    final startMs = DateTime(chartStartDate.year, chartStartDate.month, chartStartDate.day)
+        .millisecondsSinceEpoch;
+    final endMs = DateTime(chartEndDate.year, chartEndDate.month, chartEndDate.day, 23, 59, 59, 999)
+        .millisecondsSinceEpoch;
+    analyticsRawLogs = await repo.getApplicationLogs(
+      plantId: selectedAnalyticsPlantId,
+      startMs: startMs,
+      endMs: endMs,
+    );
+    AppLogger.instance.info(
+      'Analytics',
+      '刷新统计: plantId=$selectedAnalyticsPlantId, range=${chartStartDate.toIso8601String().substring(0, 10)}~${chartEndDate.toIso8601String().substring(0, 10)}, rawLogs=${analyticsRawLogs.length}, totalLogs=${applicationLogs.length}, macroG=${currentNutrientSummary.macroFertilizerG.toStringAsFixed(2)}, microG=${currentNutrientSummary.microFertilizerG.toStringAsFixed(2)}',
+    );
     notifyListeners();
   }
 
@@ -466,6 +470,10 @@ class AgroProvider extends ChangeNotifier {
     );
 
     await repo.saveApplicationLog(log);
+    AppLogger.instance.info(
+      'ApplicationLog',
+      '保存记录: id=${log.id}, plant=$plantId, type=$inputType, name=$nameSnapshot, amount=$amount $unit, massG=${resolvedMassG.toStringAsFixed(3)}, appliedAt=${appliedAt.toIso8601String()}',
+    );
     if (log.isFertilizer) {
       selectedAnalyticsPlantId = plantId;
     }

@@ -230,9 +230,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   if (_showRawLogs) ...[
                     const Divider(height: 12),
                     if (rawLogs.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Text('所选作物与日期范围内暂无原始记录'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          '所选作物与日期范围内暂无原始记录（全库共 ${provider.applicationLogs.length} 条记录，可尝试切换「全部植物」或点击「今年至今」）',
+                        ),
                       )
                     else
                       ...rawLogs.map((log) {
