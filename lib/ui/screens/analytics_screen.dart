@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../providers/agro_provider.dart';
 import '../widgets/analytics_charts.dart';
+import '../widgets/confirm_delete_dialog.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -12,7 +13,6 @@ class AnalyticsScreen extends StatefulWidget {
 }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
-  String _mode = 'macro'; // 'macro' | 'micro'
   bool _showRawLogs = true;
 
   @override
@@ -28,6 +28,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             ? provider.selectedAnalyticsPlantId
             : null;
 
+    final mode = provider.analyticsMode;
     final microEntries = summary.microElementsG.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
@@ -53,8 +54,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       ButtonSegment(value: 'macro', label: Text('大量元素 (NPK)')),
                       ButtonSegment(value: 'micro', label: Text('中微量元素')),
                     ],
-                    selected: {_mode},
-                    onSelectionChanged: (s) => setState(() => _mode = s.first),
+                    selected: {mode},
+                    onSelectionChanged: (s) => provider.setAnalyticsMode(s.first),
                   ),
                   SizedBox(
                     width: 200,
@@ -110,7 +111,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          if (_mode == 'macro') ...[
+          if (mode == 'macro') ...[
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -199,7 +200,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           const SizedBox(height: 10),
           AnnualBoardCard(
             year: provider.annualBoardYear,
-            isMicro: _mode == 'micro',
+            isMicro: mode == 'micro',
             totals: provider.annualPlantTotals,
             onYearChanged: (y) => provider.setAnnualBoardYear(y),
           ),
@@ -212,7 +213,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 children: [
                   Row(
                     children: [
-                      Text('原始施肥与用药记录 (${rawLogs.length})',
+                      Text('原始施肥与用药流水账 (${rawLogs.length})',
                           style: Theme.of(context).textTheme.titleSmall),
                       const Spacer(),
                       TextButton.icon(
@@ -268,8 +269,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           ),
                           trailing: IconButton(
                             icon: const Icon(Icons.delete_outline, size: 17),
-                            onPressed: () =>
-                                provider.deleteApplicationLog(log.id),
+                            onPressed: () async {
+                              if (await confirmDeleteDialog(context, title: '删除记录', content: '确认删除「${log.inputNameSnapshot}」的这条记录吗？')) {
+                                await provider.deleteApplicationLog(log.id);
+                              }
+                            },
                           ),
                         );
                       }),

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../data/models/care_plan.dart';
 import '../../providers/agro_provider.dart';
+import '../widgets/confirm_delete_dialog.dart';
 
 class CarePlansScreen extends StatelessWidget {
   const CarePlansScreen({super.key});
@@ -141,8 +142,11 @@ class CarePlansScreen extends StatelessWidget {
                             IconButton(
                               icon:
                                   const Icon(Icons.delete_outline, size: 18),
-                              onPressed: () =>
-                                  provider.deleteCarePlan(plan.id),
+                              onPressed: () async {
+                                if (await confirmDeleteDialog(context, title: '删除打卡方案', content: '确认删除打卡方案「${plan.title}」吗？')) {
+                                  await provider.deleteCarePlan(plan.id);
+                                }
+                              },
                             ),
                           ],
                         ),

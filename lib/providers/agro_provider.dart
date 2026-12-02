@@ -44,7 +44,9 @@ class AgroProvider extends ChangeNotifier {
   List<HarvestLog> harvestLogs = [];
 
   // Analytics state
+  String analyticsMode = 'macro'; // 'macro' | 'micro'
   String? selectedAnalyticsPlantId; // null = 全部植物, default = 最近施肥作物
+  bool _hasSavedAnalyticsPlant = false;
   late DateTime chartStartDate;
   late DateTime chartEndDate;
   int annualBoardYear = DateTime.now().year;
@@ -133,12 +135,19 @@ class AgroProvider extends ChangeNotifier {
     await _loadSettings();
     await refreshAll();
 
-    final recentPlantId = await repo.getMostRecentlyFertilizedPlantId();
-    if (recentPlantId != null &&
-        plants.any((p) => p.id == recentPlantId)) {
-      selectedAnalyticsPlantId = recentPlantId;
-    } else if (plants.isNotEmpty) {
-      selectedAnalyticsPlantId = plants.first.id;
+    if (_hasSavedAnalyticsPlant) {
+      if (selectedAnalyticsPlantId != null &&
+          !plants.any((p) => p.id == selectedAnalyticsPlantId)) {
+        selectedAnalyticsPlantId = null;
+      }
+    } else {
+      final recentPlantId = await repo.getMostRecentlyFertilizedPlantId();
+      if (recentPlantId != null &&
+          plants.any((p) => p.id == recentPlantId)) {
+        selectedAnalyticsPlantId = recentPlantId;
+      } else if (plants.isNotEmpty) {
+        selectedAnalyticsPlantId = plants.first.id;
+      }
     }
     await refreshAnalytics();
 
@@ -164,6 +173,13 @@ class AgroProvider extends ChangeNotifier {
     chartEndDate = endStr != null
         ? DateTime.fromMillisecondsSinceEpoch(int.parse(endStr))
         : now;
+
+    analyticsMode = await repo.getSetting('analytics_mode') ?? 'macro';
+    final savedPlant = await repo.getSetting('analytics_plant_id');
+    if (savedPlant != null) {
+      _hasSavedAnalyticsPlant = true;
+      selectedAnalyticsPlantId = savedPlant.isEmpty ? null : savedPlant;
+    }
 
     themeModeSetting = await repo.getSetting('theme_mode') ?? 'system';
     autoSyncIntervalSeconds =
@@ -224,8 +240,16 @@ class AgroProvider extends ChangeNotifier {
 
   // ---------------- Analytics ----------------
 
+  Future<void> setAnalyticsMode(String mode) async {
+    analyticsMode = mode;
+    await repo.setSetting('analytics_mode', mode);
+    notifyListeners();
+  }
+
   Future<void> setAnalyticsPlant(String? plantId) async {
     selectedAnalyticsPlantId = plantId;
+    _hasSavedAnalyticsPlant = true;
+    await repo.setSetting('analytics_plant_id', plantId ?? '');
     await refreshAnalytics();
   }
 
@@ -271,7 +295,6 @@ class AgroProvider extends ChangeNotifier {
     final endMs = DateTime(chartEndDate.year, chartEndDate.month, chartEndDate.day, 23, 59, 59, 999)
         .millisecondsSinceEpoch;
     analyticsRawLogs = await repo.getApplicationLogs(
-      plantId: selectedAnalyticsPlantId,
       startMs: startMs,
       endMs: endMs,
     );

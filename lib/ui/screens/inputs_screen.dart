@@ -7,6 +7,7 @@ import '../../data/models/macro_fertilizer.dart';
 import '../../data/models/micro_fertilizer.dart';
 import '../../data/models/pesticide.dart';
 import '../../providers/agro_provider.dart';
+import '../widgets/confirm_delete_dialog.dart';
 
 class InputsScreen extends StatefulWidget {
   final int initialTab;
@@ -149,7 +150,11 @@ class _InputsScreenState extends State<InputsScreen>
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: () => provider.deleteMacroFertilizer(f.id),
+                  onPressed: () async {
+                    if (await confirmDeleteDialog(context, title: '删除肥料', content: '确认删除「${f.name}」吗？')) {
+                      await provider.deleteMacroFertilizer(f.id);
+                    }
+                  },
                 ),
               ],
             ),
@@ -182,7 +187,11 @@ class _InputsScreenState extends State<InputsScreen>
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: () => provider.deleteMicroFertilizer(f.id),
+                  onPressed: () async {
+                    if (await confirmDeleteDialog(context, title: '删除中微量元素肥', content: '确认删除「${f.name}」吗？')) {
+                      await provider.deleteMicroFertilizer(f.id);
+                    }
+                  },
                 ),
               ],
             ),
@@ -217,7 +226,11 @@ class _InputsScreenState extends State<InputsScreen>
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: () => provider.deleteGrowthRegulator(g.id),
+                  onPressed: () async {
+                    if (await confirmDeleteDialog(context, title: '删除生长调节剂', content: '确认删除「${g.name}」吗？')) {
+                      await provider.deleteGrowthRegulator(g.id);
+                    }
+                  },
                 ),
               ],
             ),
@@ -253,7 +266,11 @@ class _InputsScreenState extends State<InputsScreen>
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: () => provider.deletePesticide(p.id),
+                  onPressed: () async {
+                    if (await confirmDeleteDialog(context, title: '删除农药', content: '确认删除「${p.name}」吗？')) {
+                      await provider.deletePesticide(p.id);
+                    }
+                  },
                 ),
               ],
             ),

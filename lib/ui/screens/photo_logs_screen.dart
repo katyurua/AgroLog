@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../data/models/photo_log.dart';
 import '../../providers/agro_provider.dart';
 import '../../services/image_service.dart';
+import '../widgets/confirm_delete_dialog.dart';
 
 class PhotoLogsScreen extends StatefulWidget {
   const PhotoLogsScreen({super.key});
@@ -274,7 +275,11 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                             ),
                           ),
                           InkWell(
-                            onTap: () => provider.deletePhotoLog(log.id),
+                            onTap: () async {
+                            if (await confirmDeleteDialog(context, title: '删除图像日志', content: '确认删除这条图像日志吗？')) {
+                              await provider.deletePhotoLog(log.id);
+                            }
+                          },
                             child: const Icon(Icons.delete_outline, size: 15),
                           ),
                         ],
@@ -356,7 +361,11 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                             ),
                             const Spacer(),
                             InkWell(
-                              onTap: () => provider.deletePhotoLog(log.id),
+                              onTap: () async {
+                            if (await confirmDeleteDialog(context, title: '删除图像日志', content: '确认删除这条图像日志吗？')) {
+                              await provider.deletePhotoLog(log.id);
+                            }
+                          },
                               child: const Icon(Icons.delete_outline, size: 17),
                             ),
                           ],
@@ -442,7 +451,11 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                               style: Theme.of(context).textTheme.bodySmall),
                           IconButton(
                             icon: const Icon(Icons.delete_outline, size: 18),
-                            onPressed: () => provider.deletePhotoLog(log.id),
+                            onPressed: () async {
+                            if (await confirmDeleteDialog(context, title: '删除图像日志', content: '确认删除这条图像日志吗？')) {
+                              await provider.deletePhotoLog(log.id);
+                            }
+                          },
                           ),
                         ],
                       ),

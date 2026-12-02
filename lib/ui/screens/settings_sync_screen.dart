@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../providers/agro_provider.dart';
 import '../../services/webdav/webdav_client.dart';
+import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/debug_logs_card.dart';
 
 class SettingsSyncScreen extends StatefulWidget {
@@ -415,6 +416,7 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                     OutlinedButton.icon(
                       onPressed: provider.hasDemoData
                           ? () async {
+                              if (!await confirmDeleteDialog(context, title: '清除预制数据', content: '确认删除所有预制测试数据吗？')) return;
                               await provider.clearDemoData();
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(

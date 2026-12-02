@@ -5,6 +5,7 @@ import 'care_plans_screen.dart';
 import '../../data/models/harvest_log.dart';
 import '../../data/models/plant.dart';
 import '../../providers/agro_provider.dart';
+import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/manual_application_dialog.dart';
 
 class PlantsScreen extends StatelessWidget {
@@ -359,8 +360,10 @@ class PlantDetailScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.delete_outline),
             onPressed: () async {
-              await provider.deletePlant(plant.id);
-              if (context.mounted) Navigator.pop(context);
+              if (await confirmDeleteDialog(context, title: '删除植物', content: '确认删除植物「${plant.name}」吗？')) {
+                await provider.deletePlant(plant.id);
+                if (context.mounted) Navigator.pop(context);
+              }
             },
           ),
         ],
@@ -467,7 +470,11 @@ class PlantDetailScreen extends StatelessWidget {
                   ),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline, size: 18),
-                    onPressed: () => provider.deleteApplicationLog(log.id),
+                    onPressed: () async {
+                      if (await confirmDeleteDialog(context, title: '删除记录', content: '确认删除「${log.inputNameSnapshot}」的记录吗？')) {
+                        await provider.deleteApplicationLog(log.id);
+                      }
+                    },
                   ),
                 ),
               )),
@@ -485,7 +492,11 @@ class PlantDetailScreen extends StatelessWidget {
                         DateTime.fromMillisecondsSinceEpoch(h.harvestedAt))),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline, size: 18),
-                      onPressed: () => provider.deleteHarvestLog(h.id),
+                      onPressed: () async {
+                        if (await confirmDeleteDialog(context, title: '删除采收记录', content: '确认删除这条采收记录吗？')) {
+                          await provider.deleteHarvestLog(h.id);
+                        }
+                      },
                     ),
                   ),
                 )),
