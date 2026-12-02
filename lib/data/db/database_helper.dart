@@ -90,7 +90,7 @@ class DatabaseHelper {
     AppLogger.instance.info('Database', '打开 SQLite: $dbPath');
     return openDatabase(
       dbPath,
-      version: 2,
+      version: 3,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -109,6 +109,10 @@ class DatabaseHelper {
       await db.execute("ALTER TABLE care_plans ADD COLUMN completed_count INTEGER NOT NULL DEFAULT 0");
       await db.execute("ALTER TABLE care_plans ADD COLUMN deadline_at INTEGER");
       await db.execute("ALTER TABLE care_plans ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0");
+    }
+    if (oldVersion < 3) {
+      await db.execute("ALTER TABLE care_plans ADD COLUMN plant_ids_json TEXT NOT NULL DEFAULT '[]'");
+      await db.execute("UPDATE care_plans SET plant_ids_json = '[\"' || plant_id || '\"]' WHERE plant_id != '' AND plant_ids_json = '[]'");
     }
   }
 
@@ -211,7 +215,8 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE care_plans (
         id TEXT PRIMARY KEY,
-        plant_id TEXT NOT NULL,
+        plant_id TEXT NOT NULL DEFAULT '',
+        plant_ids_json TEXT NOT NULL DEFAULT '[]',
         title TEXT NOT NULL,
         input_type TEXT NOT NULL,
         input_id TEXT NOT NULL,

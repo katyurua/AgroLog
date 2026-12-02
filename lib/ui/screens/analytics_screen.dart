@@ -13,6 +13,7 @@ class AnalyticsScreen extends StatefulWidget {
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
   String _mode = 'macro'; // 'macro' | 'micro'
+  bool _showRawLogs = true;
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +21,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final summary = provider.currentNutrientSummary;
     final dateFmt = DateFormat('yyyy-MM-dd');
     final cs = Theme.of(context).colorScheme;
+    final plantMap = {for (final p in provider.plants) p.id: p.name};
 
     final safePlantId =
         provider.plants.any((p) => p.id == provider.selectedAnalyticsPlantId)
@@ -28,6 +30,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
     final microEntries = summary.microElementsG.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+
+    final rawLogs = provider.analyticsRawLogs;
 
     return RefreshIndicator(
       onRefresh: () => provider.syncNow(),
@@ -44,6 +48,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   SegmentedButton<String>(
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(value: 'macro', label: Text('大量元素 (NPK)')),
                       ButtonSegment(value: 'micro', label: Text('中微量元素')),
@@ -197,6 +202,79 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             isMicro: _mode == 'micro',
             totals: provider.annualPlantTotals,
             onYearChanged: (y) => provider.setAnnualBoardYear(y),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text('原始施肥与用药记录 (${rawLogs.length})',
+                          style: Theme.of(context).textTheme.titleSmall),
+                      const Spacer(),
+                      TextButton.icon(
+                        onPressed: () =>
+                            setState(() => _showRawLogs = !_showRawLogs),
+                        icon: Icon(
+                            _showRawLogs
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                            size: 18),
+                        label: Text(_showRawLogs ? '收起' : '展开'),
+                      ),
+                    ],
+                  ),
+                  if (_showRawLogs) ...[
+                    const Divider(height: 12),
+                    if (rawLogs.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Text('所选作物与日期范围内暂无原始记录'),
+                      )
+                    else
+                      ...rawLogs.map((log) {
+                        final plantName =
+                            plantMap[log.plantId] ?? '未知植物';
+                        final typeLabel = switch (log.inputType) {
+                          'macro_fertilizer' => '大量元素',
+                          'micro_fertilizer' => '中微量',
+                          'growth_regulator' => '调节剂',
+                          _ => '农药',
+                        };
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            log.isFertilizer
+                                ? Icons.local_florist_outlined
+                                : Icons.medication_outlined,
+                            size: 18,
+                          ),
+                          title: Text(
+                            '$plantName · ${log.inputNameSnapshot} [$typeLabel]',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                          subtitle: Text(
+                            '${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(log.appliedAt))} · '
+                            '${log.amount} ${log.unit} (折算 ${log.resolvedMassGrams.toStringAsFixed(2)} g) · '
+                            '${log.source == "check_in" ? "打卡" : "手动"}'
+                            '${log.notes.isNotEmpty ? " · ${log.notes}" : ""}',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 17),
+                            onPressed: () =>
+                                provider.deleteApplicationLog(log.id),
+                          ),
+                        );
+                      }),
+                  ],
+                ],
+              ),
+            ),
           ),
         ],
       ),

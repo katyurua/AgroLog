@@ -201,7 +201,7 @@ class DemoDataService {
     // 6. Care Plans
     final cp1 = CarePlan(
       id: _repo.newId(),
-      plantId: plant1.id,
+      plantIds: [plant1.id, plant2.id],
       title: '蓝莓生长期均衡追肥',
       inputType: 'macro_fertilizer',
       inputId: f1.id,
@@ -216,7 +216,7 @@ class DemoDataService {
     );
     final cp2 = CarePlan(
       id: _repo.newId(),
-      plantId: plant2.id,
+      plantIds: [plant2.id],
       title: '番茄花果期补钙镁硼',
       inputType: 'micro_fertilizer',
       inputId: m1.id,

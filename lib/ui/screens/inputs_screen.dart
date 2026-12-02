@@ -9,7 +9,12 @@ import '../../data/models/pesticide.dart';
 import '../../providers/agro_provider.dart';
 
 class InputsScreen extends StatefulWidget {
-  const InputsScreen({super.key});
+  final int initialTab;
+  final bool showAppBar;
+  const InputsScreen({super.key, this.initialTab = 0, this.showAppBar = true});
+
+  static Future<void> showDilutionCalculator(BuildContext context) =>
+      _InputsScreenState._showDilutionCalculator(context);
 
   @override
   State<InputsScreen> createState() => _InputsScreenState();
@@ -22,7 +27,7 @@ class _InputsScreenState extends State<InputsScreen>
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 4, vsync: this);
+    _tabCtrl = TabController(length: 4, vsync: this, initialIndex: widget.initialTab);
   }
 
   @override
@@ -35,6 +40,28 @@ class _InputsScreenState extends State<InputsScreen>
   Widget build(BuildContext context) {
     final provider = context.watch<AgroProvider>();
 
+    if (!widget.showAppBar) {
+      return Scaffold(
+        body: switch (widget.initialTab) {
+          0 => _buildMacroList(context, provider),
+          1 => _buildMicroList(context, provider),
+          2 => _buildRegulatorList(context, provider),
+          _ => _buildPesticideList(context, provider),
+        },
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () {
+            switch (widget.initialTab) {
+              case 0: _showMacroDialog(context); break;
+              case 1: _showMicroDialog(context); break;
+              case 2: _showRegulatorDialog(context); break;
+              case 3: _showPesticideDialog(context); break;
+            }
+          },
+          icon: const Icon(Icons.add),
+          label: const Text('新增投入品'),
+        ),
+      );
+    }
     return Scaffold(
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(48),
@@ -821,7 +848,7 @@ class _InputsScreenState extends State<InputsScreen>
     );
   }
 
-  Future<void> _showDilutionCalculator(BuildContext context) async {
+  static Future<void> _showDilutionCalculator(BuildContext context) async {
     final waterCtrl = TextEditingController(text: '15');
     final valueCtrl = TextEditingController(text: '1000');
     String mode = 'ratio';

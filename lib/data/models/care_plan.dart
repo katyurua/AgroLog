@@ -1,6 +1,7 @@
+import 'dart:convert';
 import 'sync_entity.dart';
 
-/// 植物打卡方案 (Care Plan for quick one-tap check-in)
+/// 独立打卡方案 (Independent Care Plan targeting one or multiple plants)
 /// Supports 3 modes:
 /// - 'interval': recurring every N days
 /// - 'target_amount': target total amount + deadline
@@ -8,7 +9,7 @@ import 'sync_entity.dart';
 class CarePlan implements SyncEntity {
   @override
   final String id;
-  final String plantId;
+  final List<String> plantIds; // 可关联多个植物/作物
   final String title;
   final String inputType; // 'macro_fertilizer' | 'micro_fertilizer' | 'growth_regulator' | 'pesticide'
   final String inputId;
@@ -36,7 +37,7 @@ class CarePlan implements SyncEntity {
 
   const CarePlan({
     required this.id,
-    required this.plantId,
+    required this.plantIds,
     required this.title,
     required this.inputType,
     required this.inputId,
@@ -63,6 +64,8 @@ class CarePlan implements SyncEntity {
   @override
   String get syncType => 'care_plan';
 
+  bool targetsPlant(String plantId) => plantIds.contains(plantId);
+
   bool get isCompleted {
     if (planMode == 'target_amount') {
       return targetTotalAmount != null && completedAmount >= targetTotalAmount!;
@@ -77,7 +80,8 @@ class CarePlan implements SyncEntity {
     if (!enabled || isCompleted || deadlineAt == null) return false;
     if (planMode != 'target_amount' && planMode != 'target_count') return false;
     final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+    final todayStart =
+        DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
     return deadlineAt! < todayStart;
   }
 
@@ -111,7 +115,7 @@ class CarePlan implements SyncEntity {
   }
 
   CarePlan copyWith({
-    String? plantId,
+    List<String>? plantIds,
     String? title,
     String? inputType,
     String? inputId,
@@ -135,7 +139,7 @@ class CarePlan implements SyncEntity {
   }) {
     return CarePlan(
       id: id,
-      plantId: plantId ?? this.plantId,
+      plantIds: plantIds ?? this.plantIds,
       title: title ?? this.title,
       inputType: inputType ?? this.inputType,
       inputId: inputId ?? this.inputId,
@@ -162,7 +166,8 @@ class CarePlan implements SyncEntity {
 
   Map<String, dynamic> toDbMap() => {
         'id': id,
-        'plant_id': plantId,
+        'plant_id': plantIds.isNotEmpty ? plantIds.first : '',
+        'plant_ids_json': jsonEncode(plantIds),
         'title': title,
         'input_type': inputType,
         'input_id': inputId,
@@ -187,9 +192,26 @@ class CarePlan implements SyncEntity {
       };
 
   factory CarePlan.fromDbMap(Map<String, dynamic> map) {
+    List<String> parsedIds = [];
+    final rawJson = map['plant_ids_json'] as String?;
+    if (rawJson != null && rawJson.isNotEmpty) {
+      try {
+        parsedIds = (jsonDecode(rawJson) as List<dynamic>)
+            .map((e) => e.toString())
+            .where((e) => e.isNotEmpty)
+            .toList();
+      } catch (_) {}
+    }
+    if (parsedIds.isEmpty) {
+      final legacyId = map['plant_id'] as String? ?? '';
+      if (legacyId.isNotEmpty) {
+        parsedIds = [legacyId];
+      }
+    }
+
     return CarePlan(
       id: map['id'] as String,
-      plantId: map['plant_id'] as String,
+      plantIds: parsedIds,
       title: map['title'] as String,
       inputType: map['input_type'] as String,
       inputId: map['input_id'] as String,

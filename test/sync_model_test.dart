@@ -1,3 +1,4 @@
+import 'package:agro_log/data/models/care_plan.dart';
 import 'package:agro_log/data/models/macro_fertilizer.dart';
 import 'package:agro_log/data/models/photo_log.dart';
 import 'package:agro_log/data/models/plant.dart';
@@ -55,6 +56,36 @@ void main() {
       );
       final restored = Plant.fromJson(plant.toJson());
       expect(restored.deletedAt, 1700000005000);
+    });
+
+    test('CarePlan supports multiple plantIds and legacy plant_id fallback', () {
+      const plan = CarePlan(
+        id: 'cp-1',
+        plantIds: ['p-1', 'p-2'],
+        title: '统一追肥',
+        inputType: 'macro_fertilizer',
+        inputId: 'f-1',
+        dosageAmount: 10,
+        dosageUnit: 'g',
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+      );
+      final restored = CarePlan.fromJson(plan.toJson());
+      expect(restored.plantIds, ['p-1', 'p-2']);
+      expect(restored.targetsPlant('p-2'), isTrue);
+
+      final legacy = CarePlan.fromDbMap({
+        'id': 'cp-legacy',
+        'plant_id': 'p-legacy',
+        'title': '旧版单植物方案',
+        'input_type': 'macro_fertilizer',
+        'input_id': 'f-1',
+        'dosage_amount': 5.0,
+        'dosage_unit': 'g',
+        'created_at': 1700000000000,
+        'updated_at': 1700000000000,
+      });
+      expect(legacy.plantIds, ['p-legacy']);
     });
   });
 }

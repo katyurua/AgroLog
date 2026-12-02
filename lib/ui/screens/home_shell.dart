@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/agro_provider.dart';
 import 'analytics_screen.dart';
+import 'care_plans_screen.dart';
 import 'dashboard_screen.dart';
-import 'inputs_screen.dart';
+import 'management_screen.dart';
 import 'photo_logs_screen.dart';
-import 'plants_screen.dart';
 import 'settings_sync_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -44,8 +44,8 @@ class _HomeShellState extends State<HomeShell> {
 
     final screens = [
       DashboardScreen(onNavigateTab: _navigateToTab),
-      const PlantsScreen(),
-      const InputsScreen(),
+      const CarePlansScreen(),
+      const ManagementScreen(),
       const AnalyticsScreen(),
       const PhotoLogsScreen(),
       const SettingsSyncScreen(),
@@ -98,14 +98,14 @@ class _HomeShellState extends State<HomeShell> {
                       label: Text('概览'),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(Icons.eco_outlined),
-                      selectedIcon: Icon(Icons.eco),
-                      label: Text('植物'),
+                      icon: Icon(Icons.event_repeat_outlined),
+                      selectedIcon: Icon(Icons.event_repeat),
+                      label: Text('打卡'),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(Icons.science_outlined),
-                      selectedIcon: Icon(Icons.science),
-                      label: Text('肥药'),
+                      icon: Icon(Icons.inventory_2_outlined),
+                      selectedIcon: Icon(Icons.inventory_2),
+                      label: Text('管理'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.bar_chart_outlined),
@@ -139,9 +139,9 @@ class _HomeShellState extends State<HomeShell> {
                 NavigationDestination(
                     icon: Icon(Icons.dashboard_outlined), label: '概览'),
                 NavigationDestination(
-                    icon: Icon(Icons.eco_outlined), label: '植物'),
+                    icon: Icon(Icons.event_repeat_outlined), label: '打卡'),
                 NavigationDestination(
-                    icon: Icon(Icons.science_outlined), label: '肥药'),
+                    icon: Icon(Icons.inventory_2_outlined), label: '管理'),
                 NavigationDestination(
                     icon: Icon(Icons.bar_chart_outlined), label: '统计'),
                 NavigationDestination(

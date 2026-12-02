@@ -51,6 +51,7 @@ class AgroProvider extends ChangeNotifier {
   NutrientSummary currentNutrientSummary = const NutrientSummary();
   List<MonthlyNutrientPoint> monthlyTrend = [];
   List<AnnualPlantTotal> annualPlantTotals = [];
+  List<ApplicationLog> analyticsRawLogs = [];
 
   // Appearance & Sync settings
   String themeModeSetting = 'system'; // 'system' | 'light' | 'dark' | 'oled'
@@ -231,6 +232,15 @@ class AgroProvider extends ChangeNotifier {
   Future<void> setAnnualBoardYear(int year) async {
     annualBoardYear = year;
     annualPlantTotals = await repo.computeAnnualPlantTotals(annualBoardYear);
+    final startMs = DateTime(chartStartDate.year, chartStartDate.month, chartStartDate.day)
+        .millisecondsSinceEpoch;
+    final endMs = DateTime(chartEndDate.year, chartEndDate.month, chartEndDate.day, 23, 59, 59, 999)
+        .millisecondsSinceEpoch;
+    analyticsRawLogs = await repo.getApplicationLogs(
+      plantId: selectedAnalyticsPlantId,
+      startMs: startMs,
+      endMs: endMs,
+    );
     notifyListeners();
   }
 
@@ -358,18 +368,23 @@ class AgroProvider extends ChangeNotifier {
 
   Future<void> executeCarePlan(CarePlan plan, {DateTime? executedAt}) async {
     final nowDt = executedAt ?? DateTime.now();
-    await recordApplication(
-      plantId: plan.plantId,
-      carePlanId: plan.id,
-      inputType: plan.inputType,
-      inputId: plan.inputId,
-      amount: plan.dosageAmount,
-      unit: plan.dosageUnit,
-      waterVolumeLiters: plan.waterVolumeLiters,
-      appliedAt: nowDt,
-      source: 'check_in',
-      notes: '打卡方案: ${plan.title}',
-    );
+    final targetIds = plan.plantIds
+        .where((id) => plants.any((p) => p.id == id))
+        .toList();
+    for (final pid in targetIds) {
+      await recordApplication(
+        plantId: pid,
+        carePlanId: plan.id,
+        inputType: plan.inputType,
+        inputId: plan.inputId,
+        amount: plan.dosageAmount,
+        unit: plan.dosageUnit,
+        waterVolumeLiters: plan.waterVolumeLiters,
+        appliedAt: nowDt,
+        source: 'check_in',
+        notes: '打卡方案: ${plan.title}',
+      );
+    }
     await repo.saveCarePlan(plan.copyWith(
       completedAmount: plan.completedAmount + plan.dosageAmount,
       completedCount: plan.completedCount + 1,

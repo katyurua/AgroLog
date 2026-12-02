@@ -43,7 +43,7 @@ class DashboardScreen extends StatelessWidget {
                         style: const TextStyle(fontSize: 13)),
                     subtitle: provider.lastSyncTime != null
                         ? Text(
-                            '上次同步: ${DateFormat('MM-dd HH:mm').format(provider.lastSyncTime!)} (点击查看同步设置)',
+                            '上次同步: ${DateFormat('MM-dd HH:mm').format(provider.lastSyncTime!)} (点击查看设置)',
                             style: const TextStyle(fontSize: 11),
                           )
                         : null,
@@ -60,10 +60,10 @@ class DashboardScreen extends StatelessWidget {
                 icon: Icons.eco,
                 label: '在管植物',
                 value: '${provider.plants.length}',
-                onTap: () => onNavigateTab?.call(1),
+                onTap: () => onNavigateTab?.call(2),
               ),
               _StatCard(
-                icon: Icons.check_circle_outline,
+                icon: Icons.event_repeat,
                 label: '待打卡方案',
                 value: '${duePlans.length}',
                 highlight: duePlans.isNotEmpty,
@@ -74,7 +74,7 @@ class DashboardScreen extends StatelessWidget {
                 label: '安全期预警',
                 value: '${phiWarnings.length}',
                 highlight: phiWarnings.isNotEmpty,
-                onTap: () => onNavigateTab?.call(1),
+                onTap: () => onNavigateTab?.call(2),
               ),
               _StatCard(
                 icon: Icons.photo_camera_outlined,
@@ -120,19 +120,26 @@ class DashboardScreen extends StatelessWidget {
             const Card(
               child: Padding(
                 padding: EdgeInsets.all(12),
-                child: Text('暂无到期打卡任务，可在「植物」中为作物创建打卡方案。',
+                child: Text('暂无到期打卡任务，可在「打卡」页面新建或管理方案。',
                     style: TextStyle(fontSize: 13)),
               ),
             )
           else
             ...duePlans.map((plan) {
-              final plantName = plantMap[plan.plantId]?.name ?? '未知植物';
+              final targetNames = plan.plantIds
+                  .map((id) => plantMap[id]?.name)
+                  .whereType<String>()
+                  .toList();
+              final plantLabel =
+                  targetNames.isEmpty ? '未指定植物' : targetNames.join('、');
               final overdue = plan.isOverdue;
               final deadlineText = plan.deadlineAt != null
                   ? ' · 截止 ${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(plan.deadlineAt!))}'
                   : '';
               return Card(
-                color: overdue ? Theme.of(context).colorScheme.errorContainer : null,
+                color: overdue
+                    ? Theme.of(context).colorScheme.errorContainer
+                    : null,
                 margin: const EdgeInsets.only(bottom: 6),
                 child: ListTile(
                   leading: Icon(
@@ -141,19 +148,23 @@ class DashboardScreen extends StatelessWidget {
                         : Icons.notifications_active_outlined,
                     size: 20,
                   ),
-                  title: Text('$plantName · ${plan.title}'),
+                  title: Text('${plan.title} ($plantLabel)'),
                   subtitle: Text(
                       '${plan.inputNameSnapshot} | ${plan.dosageAmount} ${plan.dosageUnit} | ${plan.progressSummary}$deadlineText${overdue ? " (已过期)" : ""}'),
                   trailing: FilledButton.tonal(
-                    onPressed: () async {
-                      await provider.executeCarePlan(plan);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('已完成打卡: ${plan.title}')),
-                        );
-                      }
-                    },
-                    child: const Text('一键打卡'),
+                    onPressed: targetNames.isEmpty
+                        ? null
+                        : () async {
+                            await provider.executeCarePlan(plan);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                    content: Text(
+                                        '已完成打卡: ${plan.title} (${targetNames.length}个对象)')),
+                              );
+                            }
+                          },
+                    child: const Text('打卡'),
                   ),
                 ),
               );

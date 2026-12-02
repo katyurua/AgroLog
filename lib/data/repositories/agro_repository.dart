@@ -190,13 +190,14 @@ class AgroRepository {
     final db = await _db;
     final rows = await db.query(
       'care_plans',
-      where: plantId != null
-          ? 'deleted_at IS NULL AND plant_id = ?'
-          : 'deleted_at IS NULL',
-      whereArgs: plantId != null ? [plantId] : null,
+      where: 'deleted_at IS NULL',
       orderBy: 'sort_order ASC, updated_at DESC',
     );
-    return rows.map(CarePlan.fromDbMap).toList();
+    final list = rows.map(CarePlan.fromDbMap).toList();
+    if (plantId != null) {
+      return list.where((c) => c.targetsPlant(plantId)).toList();
+    }
+    return list;
   }
 
   Future<void> saveCarePlan(CarePlan item) async {

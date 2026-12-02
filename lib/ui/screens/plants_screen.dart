@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../data/models/care_plan.dart';
+import 'care_plans_screen.dart';
 import '../../data/models/harvest_log.dart';
 import '../../data/models/plant.dart';
 import '../../providers/agro_provider.dart';
@@ -44,7 +44,7 @@ class PlantsScreen extends StatelessWidget {
                   final safeDate =
                       provider.activeSafeHarvestDateForPlant(plant.id);
                   final plantPlans = provider.carePlans
-                      .where((c) => c.plantId == plant.id && c.enabled)
+                      .where((c) => c.targetsPlant(plant.id) && c.enabled)
                       .toList();
                   final firstPlan = plantPlans.firstOrNull;
 
@@ -339,7 +339,7 @@ class PlantDetailScreen extends StatelessWidget {
     }
 
     final plans =
-        provider.carePlans.where((c) => c.plantId == plant.id).toList();
+        provider.carePlans.where((c) => c.targetsPlant(plant.id)).toList();
     final logs =
         provider.applicationLogs.where((l) => l.plantId == plant.id).toList();
     final harvests =
@@ -385,7 +385,7 @@ class PlantDetailScreen extends StatelessWidget {
             runSpacing: 8,
             children: [
               FilledButton.icon(
-                onPressed: () => _showCarePlanDialog(context, plant),
+                onPressed: () => CarePlansScreen.showCarePlanDialog(context),
                 icon: const Icon(Icons.event_repeat, size: 18),
                 label: const Text('新建打卡方案'),
               ),
@@ -411,7 +411,7 @@ class PlantDetailScreen extends StatelessWidget {
               Text('打卡方案 (${plans.length})',
                   style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(width: 8),
-              Text('点击方案可编辑 · 拖动左侧图标排序（第1位显示在植物卡片）',
+              Text('点击方案可编辑（独立打卡方案关联此植物）',
                   style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
@@ -424,59 +424,31 @@ class PlantDetailScreen extends StatelessWidget {
               ),
             )
           else
-            ReorderableListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              buildDefaultDragHandles: false,
-              itemCount: plans.length,
-              onReorder: (oldIndex, newIndex) async {
-                final list = List<CarePlan>.from(plans);
-                if (newIndex > oldIndex) newIndex -= 1;
-                final moved = list.removeAt(oldIndex);
-                list.insert(newIndex, moved);
-                await provider.reorderCarePlans(list);
-              },
-              itemBuilder: (_, idx) {
-                final plan = plans[idx];
-                final overdue = plan.isOverdue;
-                final deadlineStr = plan.deadlineAt != null
-                    ? ' · 截止 ${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(plan.deadlineAt!))}'
-                    : '';
-                return Card(
-                  key: ValueKey(plan.id),
-                  color: overdue
-                      ? Theme.of(context).colorScheme.errorContainer
-                      : null,
-                  margin: const EdgeInsets.only(bottom: 6),
-                  child: ListTile(
-                    onTap: () =>
-                        _showCarePlanDialog(context, plant, existing: plan),
-                    leading: ReorderableDragStartListener(
-                      index: idx,
-                      child: const Icon(Icons.drag_handle),
-                    ),
-                    title: Text(
-                        '${idx == 0 ? "★ " : ""}${plan.title}${plan.isCompleted ? " (已完成)" : ""}'),
-                    subtitle: Text(
-                      '${plan.inputNameSnapshot} · ${plan.dosageAmount} ${plan.dosageUnit} · ${plan.progressSummary}$deadlineStr${overdue ? " · 已过期" : ""}',
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FilledButton.tonal(
-                          onPressed: () => provider.executeCarePlan(plan),
-                          child: const Text('打卡'),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline, size: 18),
-                          onPressed: () => provider.deleteCarePlan(plan.id),
-                        ),
-                      ],
-                    ),
+            ...plans.map((plan) {
+              final overdue = plan.isOverdue;
+              final deadlineStr = plan.deadlineAt != null
+                  ? ' · 截止 ${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(plan.deadlineAt!))}'
+                  : '';
+              return Card(
+                color: overdue
+                    ? Theme.of(context).colorScheme.errorContainer
+                    : null,
+                margin: const EdgeInsets.only(bottom: 6),
+                child: ListTile(
+                  onTap: () => CarePlansScreen.showCarePlanDialog(context,
+                      existing: plan),
+                  title: Text(
+                      '${plan.title}${plan.isCompleted ? " (已完成)" : ""}'),
+                  subtitle: Text(
+                    '${plan.inputNameSnapshot} · ${plan.dosageAmount} ${plan.dosageUnit} · ${plan.progressSummary}$deadlineStr${overdue ? " · 已过期" : ""}',
                   ),
-                );
-              },
-            ),
+                  trailing: FilledButton.tonal(
+                    onPressed: () => provider.executeCarePlan(plan),
+                    child: const Text('打卡'),
+                  ),
+                ),
+              );
+            }),
           const SizedBox(height: 12),
           Text('施肥与用药记录 (${logs.length})',
               style: Theme.of(context).textTheme.titleSmall),
@@ -519,292 +491,6 @@ class PlantDetailScreen extends StatelessWidget {
                 )),
           ],
         ],
-      ),
-    );
-  }
-
-  Future<void> _showCarePlanDialog(
-    BuildContext context,
-    Plant plant, {
-    CarePlan? existing,
-  }) async {
-    final provider = context.read<AgroProvider>();
-    final titleCtrl = TextEditingController(text: existing?.title ?? '');
-    final amountCtrl = TextEditingController(
-        text: (existing?.dosageAmount ?? 10).toString());
-    final waterCtrl = TextEditingController(
-        text: (existing?.waterVolumeLiters ?? 10).toString());
-    final intervalCtrl = TextEditingController(
-        text: (existing?.intervalDays ?? 7).toString());
-    final targetAmtCtrl = TextEditingController(
-        text: (existing?.targetTotalAmount ?? 100).toString());
-    final targetCntCtrl = TextEditingController(
-        text: (existing?.targetCount ?? 5).toString());
-
-    String inputType = existing?.inputType ?? 'macro_fertilizer';
-    String? inputId = existing?.inputId ??
-        (provider.macroFertilizers.isNotEmpty
-            ? provider.macroFertilizers.first.id
-            : null);
-    String unit = existing?.dosageUnit ?? 'g';
-    String planMode = existing?.planMode ?? 'interval';
-    DateTime deadline = existing?.deadlineAt != null
-        ? DateTime.fromMillisecondsSinceEpoch(existing!.deadlineAt!)
-        : DateTime.now().add(const Duration(days: 30));
-
-    await showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) {
-          final items = switch (inputType) {
-            'macro_fertilizer' => provider.macroFertilizers
-                .map((e) => DropdownMenuItem(value: e.id, child: Text(e.name)))
-                .toList(),
-            'micro_fertilizer' => provider.microFertilizers
-                .map((e) => DropdownMenuItem(value: e.id, child: Text(e.name)))
-                .toList(),
-            'growth_regulator' => provider.growthRegulators
-                .map((e) => DropdownMenuItem(value: e.id, child: Text(e.name)))
-                .toList(),
-            _ => provider.pesticides
-                .map((e) => DropdownMenuItem(value: e.id, child: Text(e.name)))
-                .toList(),
-          };
-          final safeInputId = items.any((i) => i.value == inputId)
-              ? inputId
-              : (items.isNotEmpty ? items.first.value : null);
-
-          return AlertDialog(
-            title: Text(existing == null
-                ? '为 ${plant.name} 新建打卡方案'
-                : '编辑打卡方案'),
-            content: SizedBox(
-              width: 420,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: titleCtrl,
-                      decoration: const InputDecoration(
-                          labelText: '方案名称 * (如：生长期追肥)'),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      value: inputType,
-                      decoration: const InputDecoration(labelText: '投入品类型'),
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'macro_fertilizer', child: Text('大量元素肥料')),
-                        DropdownMenuItem(
-                            value: 'micro_fertilizer', child: Text('中微量元素肥料')),
-                        DropdownMenuItem(
-                            value: 'growth_regulator', child: Text('生长调节剂')),
-                        DropdownMenuItem(value: 'pesticide', child: Text('农药')),
-                      ],
-                      onChanged: (v) {
-                        if (v == null) return;
-                        setState(() {
-                          inputType = v;
-                          inputId = switch (v) {
-                            'macro_fertilizer' =>
-                              provider.macroFertilizers.firstOrNull?.id,
-                            'micro_fertilizer' =>
-                              provider.microFertilizers.firstOrNull?.id,
-                            'growth_regulator' =>
-                              provider.growthRegulators.firstOrNull?.id,
-                            _ => provider.pesticides.firstOrNull?.id,
-                          };
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      value: safeInputId,
-                      decoration: const InputDecoration(labelText: '选择产品'),
-                      items: items,
-                      onChanged: (v) => setState(() => inputId = v),
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: amountCtrl,
-                            keyboardType:
-                                const TextInputType.numberWithOptions(
-                                    decimal: true),
-                            decoration:
-                                const InputDecoration(labelText: '单次用量/倍率'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: unit,
-                            decoration: const InputDecoration(labelText: '单位'),
-                            items: const [
-                              DropdownMenuItem(value: 'g', child: Text('g')),
-                              DropdownMenuItem(value: 'ml', child: Text('ml')),
-                              DropdownMenuItem(
-                                  value: 'ratio', child: Text('倍率')),
-                              DropdownMenuItem(
-                                  value: 'ppm', child: Text('ppm')),
-                            ],
-                            onChanged: (v) => setState(() => unit = v ?? 'g'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (unit == 'ratio' || unit == 'ppm')
-                      TextField(
-                        controller: waterCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        decoration:
-                            const InputDecoration(labelText: '默认兑水量 (L)'),
-                      ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      value: planMode,
-                      decoration: const InputDecoration(labelText: '打卡模式'),
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'interval', child: Text('间隔模式 (每N天打卡)')),
-                        DropdownMenuItem(
-                            value: 'target_amount',
-                            child: Text('总量 + 截止日期模式')),
-                        DropdownMenuItem(
-                            value: 'target_count', child: Text('次数 + 截止日期模式')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) setState(() => planMode = v);
-                      },
-                    ),
-                    if (planMode == 'interval')
-                      TextField(
-                        controller: intervalCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration:
-                            const InputDecoration(labelText: '打卡间隔 (天)'),
-                      )
-                    else ...[
-                      if (planMode == 'target_amount')
-                        TextField(
-                          controller: targetAmtCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true),
-                          decoration: InputDecoration(
-                              labelText: '目标总用量 ($unit)'),
-                        )
-                      else
-                        TextField(
-                          controller: targetCntCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration:
-                              const InputDecoration(labelText: '目标打卡次数'),
-                        ),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('截止日期'),
-                        subtitle:
-                            Text(DateFormat('yyyy-MM-dd').format(deadline)),
-                        trailing: const Icon(Icons.calendar_today),
-                        onTap: () async {
-                          final d = await showDatePicker(
-                            context: ctx,
-                            initialDate: deadline,
-                            firstDate: DateTime(2000),
-                            lastDate: DateTime(2100),
-                          );
-                          if (d != null) setState(() => deadline = d);
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('取消')),
-              FilledButton(
-                onPressed: safeInputId == null
-                    ? null
-                    : () async {
-                        final title = titleCtrl.text.trim();
-                        if (title.isEmpty) return;
-                        String snap = '';
-                        if (inputType == 'macro_fertilizer') {
-                          snap = provider.macroFertilizers
-                                  .where((e) => e.id == safeInputId)
-                                  .firstOrNull
-                                  ?.name ??
-                              '';
-                        } else if (inputType == 'micro_fertilizer') {
-                          snap = provider.microFertilizers
-                                  .where((e) => e.id == safeInputId)
-                                  .firstOrNull
-                                  ?.name ??
-                              '';
-                        } else if (inputType == 'growth_regulator') {
-                          snap = provider.growthRegulators
-                                  .where((e) => e.id == safeInputId)
-                                  .firstOrNull
-                                  ?.name ??
-                              '';
-                        } else {
-                          snap = provider.pesticides
-                                  .where((e) => e.id == safeInputId)
-                                  .firstOrNull
-                                  ?.name ??
-                              '';
-                        }
-                        final now = provider.repo.nowMs();
-                        final defaultSort = existing?.sortOrder ??
-                            provider.carePlans
-                                .where((c) => c.plantId == plant.id)
-                                .length;
-                        await provider.saveCarePlan(CarePlan(
-                          id: existing?.id ?? provider.repo.newId(),
-                          plantId: plant.id,
-                          title: title,
-                          inputType: inputType,
-                          inputId: safeInputId,
-                          inputNameSnapshot: snap,
-                          dosageAmount:
-                              double.tryParse(amountCtrl.text.trim()) ?? 10,
-                          dosageUnit: unit,
-                          waterVolumeLiters: (unit == 'ratio' || unit == 'ppm')
-                              ? double.tryParse(waterCtrl.text.trim())
-                              : null,
-                          planMode: planMode,
-                          intervalDays:
-                              int.tryParse(intervalCtrl.text.trim()) ?? 7,
-                          targetTotalAmount: planMode == 'target_amount'
-                              ? double.tryParse(targetAmtCtrl.text.trim())
-                              : null,
-                          completedAmount: existing?.completedAmount ?? 0.0,
-                          targetCount: planMode == 'target_count'
-                              ? int.tryParse(targetCntCtrl.text.trim())
-                              : null,
-                          completedCount: existing?.completedCount ?? 0,
-                          deadlineAt: planMode == 'interval'
-                              ? null
-                              : deadline.millisecondsSinceEpoch,
-                          sortOrder: defaultSort,
-                          lastExecutedAt: existing?.lastExecutedAt,
-                          enabled: existing?.enabled ?? true,
-                          createdAt: existing?.createdAt ?? now,
-                          updatedAt: now,
-                        ));
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      },
-                child: Text(existing == null ? '创建方案' : '保存修改'),
-              ),
-            ],
-          );
-        },
       ),
     );
   }
