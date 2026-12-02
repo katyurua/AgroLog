@@ -107,7 +107,7 @@ class PlantsScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${_envLabel(plant.environment)}${plant.location.isNotEmpty ? " · ${plant.location}" : ""} · 定植 ${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(plant.plantedDate))} (${plant.daysSincePlanted}天)',
+                                    '${plant.environment.isNotEmpty ? "${_envLabel(plant.environment)} · " : ""}${plant.location.isNotEmpty ? "${plant.location} · " : ""}定植 ${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(plant.plantedDate))} (${plant.daysSincePlanted}天)',
                                     style:
                                         Theme.of(context).textTheme.bodySmall,
                                   ),
@@ -187,8 +187,8 @@ class PlantsScreen extends StatelessWidget {
     final areaCtrl =
         TextEditingController(text: existing?.areaSqm?.toString() ?? '');
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
-    String env = existing?.environment ?? 'garden_bed';
-    String stage = existing?.growthStage ?? 'vegetative';
+    String env = existing?.environment ?? '';
+    String stage = existing?.growthStage ?? '';
     DateTime plantedDate = existing != null
         ? DateTime.fromMillisecondsSinceEpoch(existing.plantedDate)
         : DateTime.now();
@@ -215,8 +215,9 @@ class PlantsScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     value: env,
-                    decoration: const InputDecoration(labelText: '种植环境'),
+                    decoration: const InputDecoration(labelText: '种植环境 (可选)'),
                     items: const [
+                      DropdownMenuItem(value: '', child: Text('不指定 (可选)')),
                       DropdownMenuItem(value: 'pot', child: Text('盆栽 (园艺)')),
                       DropdownMenuItem(
                           value: 'garden_bed', child: Text('花坛/菜畦')),
@@ -230,8 +231,9 @@ class PlantsScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     value: stage,
-                    decoration: const InputDecoration(labelText: '当前生长阶段'),
+                    decoration: const InputDecoration(labelText: '当前生长阶段 (可选)'),
                     items: const [
+                      DropdownMenuItem(value: '', child: Text('不指定 (可选)')),
                       DropdownMenuItem(value: 'seedling', child: Text('育苗期')),
                       DropdownMenuItem(
                           value: 'vegetative', child: Text('营养生长期')),

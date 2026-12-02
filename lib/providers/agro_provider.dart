@@ -45,6 +45,8 @@ class AgroProvider extends ChangeNotifier {
 
   // Analytics state
   String analyticsMode = 'macro'; // 'macro' | 'micro'
+  int analyticsPageSize = 25;
+  String analyticsTabKey = ''; // '__ledger__' | '' (all) | plantId
   String? selectedAnalyticsPlantId; // null = 全部植物, default = 最近施肥作物
   bool _hasSavedAnalyticsPlant = false;
   late DateTime chartStartDate;
@@ -175,6 +177,8 @@ class AgroProvider extends ChangeNotifier {
         : now;
 
     analyticsMode = await repo.getSetting('analytics_mode') ?? 'macro';
+    analyticsPageSize = int.tryParse(await repo.getSetting('analytics_page_size') ?? '') ?? 25;
+    analyticsTabKey = await repo.getSetting('analytics_tab_key') ?? '';
     final savedPlant = await repo.getSetting('analytics_plant_id');
     if (savedPlant != null) {
       _hasSavedAnalyticsPlant = true;
@@ -239,6 +243,23 @@ class AgroProvider extends ChangeNotifier {
   }
 
   // ---------------- Analytics ----------------
+
+  Future<void> setAnalyticsPageSize(int size) async {
+    analyticsPageSize = size;
+    await repo.setSetting('analytics_page_size', size.toString());
+    notifyListeners();
+  }
+
+  Future<void> setAnalyticsTabKey(String key) async {
+    analyticsTabKey = key;
+    await repo.setSetting('analytics_tab_key', key);
+    if (key != '__ledger__') {
+      final plantId = key.isEmpty ? null : key;
+      await setAnalyticsPlant(plantId);
+    } else {
+      notifyListeners();
+    }
+  }
 
   Future<void> setAnalyticsMode(String mode) async {
     analyticsMode = mode;
