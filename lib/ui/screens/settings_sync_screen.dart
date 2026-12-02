@@ -74,6 +74,20 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                   selected: {provider.themeModeSetting},
                   onSelectionChanged: (s) => provider.setThemeMode(s.first),
                 ),
+                const SizedBox(height: 12),
+                Text('打卡完成提示方式',
+                    style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 6),
+                SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: 'overlay', label: Text('顶部迷你胶囊 (默认)')),
+                    ButtonSegment(value: 'inline', label: Text('按钮内联 ✓ + 震动')),
+                  ],
+                  selected: {provider.checkInFeedbackMode},
+                  onSelectionChanged: (s) =>
+                      provider.setCheckInFeedbackMode(s.first),
+                ),
               ],
             ),
           ),

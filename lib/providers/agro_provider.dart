@@ -59,6 +59,7 @@ class AgroProvider extends ChangeNotifier {
 
   // Appearance & Sync settings
   String themeModeSetting = 'system'; // 'system' | 'light' | 'dark' | 'oled'
+  String checkInFeedbackMode = 'overlay'; // 'overlay' | 'inline'
   int autoSyncIntervalSeconds = 60; // 0 = off, 15, 30, 60, 300, 900
 
   // Image settings
@@ -186,6 +187,7 @@ class AgroProvider extends ChangeNotifier {
     }
 
     themeModeSetting = await repo.getSetting('theme_mode') ?? 'system';
+    checkInFeedbackMode = await repo.getSetting('check_in_feedback_mode') ?? 'overlay';
     autoSyncIntervalSeconds =
         int.tryParse(await repo.getSetting('auto_sync_interval_sec') ?? '') ??
             60;
@@ -215,6 +217,12 @@ class AgroProvider extends ChangeNotifier {
   Future<void> setThemeMode(String mode) async {
     themeModeSetting = mode;
     await repo.setSetting('theme_mode', mode);
+    notifyListeners();
+  }
+
+  Future<void> setCheckInFeedbackMode(String mode) async {
+    checkInFeedbackMode = mode;
+    await repo.setSetting('check_in_feedback_mode', mode);
     notifyListeners();
   }
 
