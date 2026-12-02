@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release 版本号 (例如 v1.0.0)'
+        description: '正式 Release 版本号 (例如 v1.0.0)'
         required: true
         type: string
         default: 'v1.0.0'
@@ -129,6 +129,33 @@ jobs:
           name: agro-log-windows
           path: build/windows/x64/runner/Release/
 
+  release-alpha:
+    needs: [build-android, build-windows]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist_raw
+
+      - name: Package alpha assets
+        run: |
+          mkdir -p dist_alpha
+          cp dist_raw/agro-log-android-apk/app-release.apk "dist_alpha/agro-log-alpha-android.apk"
+          (cd dist_raw/agro-log-windows && zip -r "../../dist_alpha/agro-log-alpha-windows-x64.zip" .)
+          ls -lh dist_alpha/
+
+      - name: Publish Rolling Alpha Pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: alpha
+          name: AgroLog Alpha (最新自动构建)
+          body: "自动构建于 Commit ${{ github.sha }}"
+          prerelease: true
+          make_latest: false
+          files: dist_alpha/*
+
   release:
     needs: [build-android, build-windows]
     if: github.event_name == 'workflow_dispatch' && inputs.version != ''
@@ -143,10 +170,8 @@ jobs:
         run: |
           mkdir -p dist_release
           VER="${{ inputs.version }}"
-
           cp dist_raw/agro-log-android-apk/app-release.apk "dist_release/agro-log-${VER}-android.apk"
           (cd dist_raw/agro-log-windows && zip -r "../../dist_release/agro-log-${VER}-windows-x64.zip" .)
-
           ls -lh dist_release/
 
       - name: Publish GitHub Release
@@ -155,4 +180,5 @@ jobs:
           tag_name: ${{ inputs.version }}
           name: AgroLog ${{ inputs.version }}
           generate_release_notes: true
+          make_latest: true
           files: dist_release/*
