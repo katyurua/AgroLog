@@ -752,8 +752,10 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                   plantId: plantId,
                 );
                 Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
+                ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+                  const SnackBar(duration: Duration(milliseconds: 1200), 
                       content: Text('已加入后台处理队列，正在压缩为 WebP (不阻塞操作)')),
                 );
               },

@@ -157,8 +157,11 @@ class DashboardScreen extends StatelessWidget {
                         : () async {
                             await provider.executeCarePlan(plan);
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
                                 SnackBar(
+                                    duration: const Duration(milliseconds: 1200),
                                     content: Text(
                                         '已完成打卡: ${plan.title} (${targetNames.length}个对象)')),
                               );

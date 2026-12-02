@@ -159,8 +159,10 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                         pass: _srvPassCtrl.text,
                       );
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('服务端配置已更新')),
+                        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+                          const SnackBar(duration: Duration(milliseconds: 1200), content: Text('服务端配置已更新')),
                         );
                       }
                     },
@@ -184,7 +186,9 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                           icon: const Icon(Icons.copy, size: 16),
                           onPressed: () {
                             Clipboard.setData(ClipboardData(text: url));
-                            ScaffoldMessenger.of(context).showSnackBar(
+                            ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
                               SnackBar(content: Text('已复制: $url')),
                             );
                           },
@@ -281,8 +285,11 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                         final ok = await client.testConnection();
                         client.close();
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
                             SnackBar(
+                              duration: const Duration(milliseconds: 1200),
                               content:
                                   Text(ok ? 'WebDAV 连接成功！' : '连接失败，请检查地址和认证'),
                             ),
@@ -374,7 +381,9 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
               if (path != null) {
                 await File(path).writeAsString(jsonStr);
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
                     SnackBar(content: Text('已导出至 $path')),
                   );
                 }
@@ -405,8 +414,10 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                       onPressed: () async {
                         await provider.generateDemoData();
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('已生成预制测试数据')),
+                          ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+                            const SnackBar(duration: Duration(milliseconds: 1200), content: Text('已生成预制测试数据')),
                           );
                         }
                       },
@@ -419,8 +430,10 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                               if (!await confirmDeleteDialog(context, title: '清除预制数据', content: '确认删除所有预制测试数据吗？')) return;
                               await provider.clearDemoData();
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('已一键清除预制数据')),
+                                ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+                                  const SnackBar(duration: Duration(milliseconds: 1200), content: Text('已一键清除预制数据')),
                                 );
                               }
                             }

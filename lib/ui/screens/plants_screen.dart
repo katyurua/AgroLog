@@ -131,8 +131,11 @@ class PlantsScreen extends StatelessWidget {
                                 onPressed: () async {
                                   await provider.executeCarePlan(firstPlan);
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
+                                    ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
                                       SnackBar(
+                                          duration: const Duration(milliseconds: 1200),
                                           content: Text(
                                               '已打卡: ${plant.name} - ${firstPlan.title}')),
                                     );

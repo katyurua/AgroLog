@@ -131,6 +131,7 @@ class CarePlansScreen extends StatelessWidget {
                                         ScaffoldMessenger.of(context)
                                             .showSnackBar(
                                           SnackBar(
+                                            duration: const Duration(milliseconds: 1200),
                                             content: Text(
                                                 '已完成打卡: ${plan.title} (${targetNames.length}个对象)'),
                                           ),

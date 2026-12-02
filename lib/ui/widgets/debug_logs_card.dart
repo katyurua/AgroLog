@@ -38,8 +38,10 @@ class DebugLogsCard extends StatelessWidget {
                       onPressed: () {
                         Clipboard.setData(
                             ClipboardData(text: logger.exportText()));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('已复制系统日志到剪贴板')),
+                        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+                          const SnackBar(duration: Duration(milliseconds: 1200), content: Text('已复制系统日志到剪贴板')),
                         );
                       },
                     ),
