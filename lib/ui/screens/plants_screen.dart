@@ -5,6 +5,7 @@ import 'care_plans_screen.dart';
 import '../../data/models/harvest_log.dart';
 import '../../data/models/plant.dart';
 import '../../providers/agro_provider.dart';
+import '../widgets/check_in_feedback.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/manual_application_dialog.dart';
 
@@ -127,21 +128,10 @@ class PlantsScreen extends StatelessWidget {
                             ),
                             if (firstPlan != null) ...[
                               const SizedBox(width: 8),
-                              FilledButton.tonal(
-                                onPressed: () async {
-                                  await provider.executeCarePlan(firstPlan);
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-                                      SnackBar(
-                                          duration: const Duration(milliseconds: 1200),
-                                          content: Text(
-                                              '已打卡: ${plant.name} - ${firstPlan.title}')),
-                                    );
-                                  }
-                                },
-                                child: const Text('打卡'),
+                              CheckInButton(
+                                enabled: true,
+                                feedbackLabel: '已打卡: ${plant.name} - ${firstPlan.title}',
+                                onPressed: () => provider.executeCarePlan(firstPlan),
                               ),
                             ],
                             const SizedBox(width: 4),
@@ -450,9 +440,10 @@ class PlantDetailScreen extends StatelessWidget {
                   subtitle: Text(
                     '${plan.inputNameSnapshot} · ${plan.dosageAmount} ${plan.dosageUnit} · ${plan.progressSummary}$deadlineStr${overdue ? " · 已过期" : ""}',
                   ),
-                  trailing: FilledButton.tonal(
+                  trailing: CheckInButton(
+                    enabled: true,
+                    feedbackLabel: '已打卡: ${plan.title}',
                     onPressed: () => provider.executeCarePlan(plan),
-                    child: const Text('打卡'),
                   ),
                 ),
               );

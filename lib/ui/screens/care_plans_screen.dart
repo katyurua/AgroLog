@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../data/models/care_plan.dart';
 import '../../providers/agro_provider.dart';
+import '../widgets/check_in_feedback.dart';
 import '../widgets/confirm_delete_dialog.dart';
 
 class CarePlansScreen extends StatelessWidget {
@@ -122,23 +123,10 @@ class CarePlansScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            FilledButton.tonal(
-                              onPressed: targetNames.isEmpty
-                                  ? null
-                                  : () async {
-                                      await provider.executeCarePlan(plan);
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(
-                                            duration: const Duration(milliseconds: 1200),
-                                            content: Text(
-                                                '已完成打卡: ${plan.title} (${targetNames.length}个对象)'),
-                                          ),
-                                        );
-                                      }
-                                    },
-                              child: const Text('打卡'),
+                            CheckInButton(
+                              enabled: targetNames.isNotEmpty,
+                              feedbackLabel: '已打卡: ${plan.title} (${targetNames.length}个对象)',
+                              onPressed: () => provider.executeCarePlan(plan),
                             ),
                             IconButton(
                               icon:

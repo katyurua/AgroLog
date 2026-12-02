@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../providers/agro_provider.dart';
+import '../widgets/check_in_feedback.dart';
 import '../widgets/manual_application_dialog.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -151,23 +152,10 @@ class DashboardScreen extends StatelessWidget {
                   title: Text('${plan.title} ($plantLabel)'),
                   subtitle: Text(
                       '${plan.inputNameSnapshot} | ${plan.dosageAmount} ${plan.dosageUnit} | ${plan.progressSummary}$deadlineText${overdue ? " (已过期)" : ""}'),
-                  trailing: FilledButton.tonal(
-                    onPressed: targetNames.isEmpty
-                        ? null
-                        : () async {
-                            await provider.executeCarePlan(plan);
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-                                SnackBar(
-                                    duration: const Duration(milliseconds: 1200),
-                                    content: Text(
-                                        '已完成打卡: ${plan.title} (${targetNames.length}个对象)')),
-                              );
-                            }
-                          },
-                    child: const Text('打卡'),
+                  trailing: CheckInButton(
+                    enabled: targetNames.isNotEmpty,
+                    feedbackLabel: '已打卡: ${plan.title} (${targetNames.length}个对象)',
+                    onPressed: () => provider.executeCarePlan(plan),
                   ),
                 ),
               );
