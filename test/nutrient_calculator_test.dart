@@ -56,6 +56,15 @@ void main() {
       expect(res.microElementsG['Ca'], closeTo(7.5, 1e-6));
       expect(res.microElementsG['B'], closeTo(1.0, 1e-6));
       expect(res.microElementsG['Fe'], closeTo(3.0, 1e-6));
+
+      final caNitrate = NutrientCalculator.calculateMicro(
+        massGrams: 100.0,
+        elementPercents: {'Ca': 19.0},
+        nPercent: 15.5,
+      );
+      expect(caNitrate.nG, closeTo(15.5, 1e-6));
+      expect(caNitrate.microElementsG['Ca'], closeTo(19.0, 1e-6));
+      expect(caNitrate.microFertilizerG, closeTo(100.0, 1e-6));
     });
 
     test('dilution and PPM tank mix helpers are consistent', () {

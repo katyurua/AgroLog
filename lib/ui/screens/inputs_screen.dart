@@ -445,6 +445,12 @@ class _InputsScreenState extends State<InputsScreen>
     final brandCtrl = TextEditingController(text: existing?.brand ?? '');
     final densityCtrl =
         TextEditingController(text: (existing?.densityGPerMl ?? 1.0).toString());
+    final nCtrl =
+        TextEditingController(text: (existing?.nPercent ?? 0.0).toString());
+    final pCtrl =
+        TextEditingController(text: (existing?.p2o5Percent ?? 0.0).toString());
+    final kCtrl =
+        TextEditingController(text: (existing?.k2oPercent ?? 0.0).toString());
     String form = existing?.form ?? 'chelate_edta';
 
     final selectedElements =
@@ -501,6 +507,36 @@ class _InputsScreenState extends State<InputsScreen>
                       DropdownMenuItem(value: 'granular', child: Text('颗粒')),
                     ],
                     onChanged: (v) => setState(() => form = v ?? form),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('附带氮磷钾含量 (%)（可选，如硝酸钙含氮）：',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: nCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(labelText: 'N %', isDense: true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: pCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(labelText: 'P₂O₅ %', isDense: true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: kCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(labelText: 'K₂O %', isDense: true),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   const Text('点选内置中微量元素并填写有效含量 (%)：',
@@ -582,6 +618,9 @@ class _InputsScreenState extends State<InputsScreen>
                   name: name,
                   brand: brandCtrl.text.trim(),
                   form: form,
+                  nPercent: double.tryParse(nCtrl.text.trim()) ?? 0.0,
+                  p2o5Percent: double.tryParse(pCtrl.text.trim()) ?? 0.0,
+                  k2oPercent: double.tryParse(kCtrl.text.trim()) ?? 0.0,
                   elementPercents: finalMap,
                   densityGPerMl:
                       double.tryParse(densityCtrl.text.trim()) ?? 1.0,

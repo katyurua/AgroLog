@@ -354,6 +354,9 @@ class AgroRepository {
               NutrientCalculator.calculateMicro(
                 massGrams: log.resolvedMassGrams,
                 elementPercents: fert.elementPercents,
+                nPercent: fert.nPercent,
+                p2o5Percent: fert.p2o5Percent,
+                k2oPercent: fert.k2oPercent,
               );
         }
       }

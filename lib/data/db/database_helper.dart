@@ -90,7 +90,7 @@ class DatabaseHelper {
     AppLogger.instance.info('Database', '打开 SQLite: $dbPath');
     return openDatabase(
       dbPath,
-      version: 3,
+      version: 4,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -113,6 +113,11 @@ class DatabaseHelper {
     if (oldVersion < 3) {
       await db.execute("ALTER TABLE care_plans ADD COLUMN plant_ids_json TEXT NOT NULL DEFAULT '[]'");
       await db.execute("UPDATE care_plans SET plant_ids_json = '[\"' || plant_id || '\"]' WHERE plant_id != '' AND plant_ids_json = '[]'");
+    }
+    if (oldVersion < 4) {
+      await db.execute("ALTER TABLE micro_fertilizers ADD COLUMN n_percent REAL NOT NULL DEFAULT 0.0");
+      await db.execute("ALTER TABLE micro_fertilizers ADD COLUMN p2o5_percent REAL NOT NULL DEFAULT 0.0");
+      await db.execute("ALTER TABLE micro_fertilizers ADD COLUMN k2o_percent REAL NOT NULL DEFAULT 0.0");
     }
   }
 
@@ -146,6 +151,9 @@ class DatabaseHelper {
         name TEXT NOT NULL,
         brand TEXT NOT NULL DEFAULT '',
         form TEXT NOT NULL DEFAULT 'chelate_edta',
+        n_percent REAL NOT NULL DEFAULT 0.0,
+        p2o5_percent REAL NOT NULL DEFAULT 0.0,
+        k2o_percent REAL NOT NULL DEFAULT 0.0,
         elements_json TEXT NOT NULL DEFAULT '{}',
         density_g_per_ml REAL NOT NULL DEFAULT 1.0,
         default_dilution_ratio REAL,

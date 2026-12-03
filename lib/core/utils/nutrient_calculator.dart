@@ -120,8 +120,14 @@ class NutrientCalculator {
   static NutrientSummary calculateMicro({
     required double massGrams,
     required Map<String, double> elementPercents,
+    double nPercent = 0.0,
+    double p2o5Percent = 0.0,
+    double k2oPercent = 0.0,
   }) {
     if (massGrams <= 0) return const NutrientSummary();
+    final nG = massGrams * (nPercent.clamp(0.0, 100.0) / 100.0);
+    final p2o5G = massGrams * (p2o5Percent.clamp(0.0, 100.0) / 100.0);
+    final k2oG = massGrams * (k2oPercent.clamp(0.0, 100.0) / 100.0);
     final microG = <String, double>{};
     for (final entry in elementPercents.entries) {
       if (entry.value > 0) {
@@ -132,6 +138,11 @@ class NutrientCalculator {
       totalFertilizerG: massGrams,
       macroFertilizerG: 0,
       microFertilizerG: massGrams,
+      nG: nG,
+      p2o5G: p2o5G,
+      k2oG: k2oG,
+      pElementalG: p2o5G * NutrientConstants.p2o5ToP,
+      kElementalG: k2oG * NutrientConstants.k2oToK,
       microElementsG: microG,
     );
   }
