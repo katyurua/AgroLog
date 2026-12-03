@@ -45,7 +45,7 @@ jobs:
         with:
           flutter-version: '3.24.5'
           channel: 'stable'
-      - name: Ensure Android platform, permissions & fixed release signing
+      - name: Ensure Android platform, icons, permissions & fixed release signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -53,6 +53,9 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           flutter create --platforms=android --project-name agro_log .
+          if [ -d "assets/icon/android" ]; then
+            cp -r assets/icon/android/* android/app/src/main/res/
+          fi
           python3 - << 'EOF'
           import base64, os
 
@@ -113,6 +116,12 @@ jobs:
           flutter-version: '3.27.4'
           channel: 'stable'
       - run: flutter create --platforms=windows --project-name agro_log .
+      - name: Apply custom Windows app icon
+        shell: bash
+        run: |
+          if [ -f "assets/icon/app_icon.ico" ]; then
+            cp -f assets/icon/app_icon.ico windows/runner/resources/app_icon.ico
+          fi
       - run: flutter pub get
       - name: Build Windows Release
         shell: bash
