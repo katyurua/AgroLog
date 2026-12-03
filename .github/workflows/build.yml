@@ -134,24 +134,31 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
+      - name: Generate minute-precision timestamp
+        id: ts
+        run: |
+          echo "tag=$(TZ='Asia/Shanghai' date +'%Y%m%d_%H%M')" >> "$GITHUB_OUTPUT"
+          echo "title=$(TZ='Asia/Shanghai' date +'%Y-%m-%d %H:%M')" >> "$GITHUB_OUTPUT"
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: dist_raw
 
-      - name: Package alpha assets
+      - name: Package timestamped alpha assets
         run: |
           mkdir -p dist_alpha
-          cp dist_raw/agro-log-android-apk/app-release.apk "dist_alpha/agro-log-alpha-android.apk"
-          (cd dist_raw/agro-log-windows && zip -r "../../dist_alpha/agro-log-alpha-windows-x64.zip" .)
+          TS="${{ steps.ts.outputs.tag }}"
+          cp dist_raw/agro-log-android-apk/app-release.apk "dist_alpha/agro-log-alpha-${TS}-android.apk"
+          (cd dist_raw/agro-log-windows && zip -r "../../dist_alpha/agro-log-alpha-${TS}-windows-x64.zip" .)
           ls -lh dist_alpha/
 
-      - name: Publish Rolling Alpha Pre-release
+      - name: Publish New Alpha Pre-release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: alpha
-          name: AgroLog Alpha (最新自动构建)
-          body: "自动构建于 Commit ${{ github.sha }}"
+          tag_name: alpha-${{ steps.ts.outputs.tag }}
+          name: AgroLog Alpha (${{ steps.ts.outputs.title }})
+          body: "自动构建于 Commit ${{ github.sha }} (北京时间 ${{ steps.ts.outputs.title }})"
           prerelease: true
           make_latest: false
           files: dist_alpha/*
