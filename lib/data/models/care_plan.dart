@@ -114,6 +114,8 @@ class CarePlan implements SyncEntity {
     }
   }
 
+  static const Object _unset = Object();
+
   CarePlan copyWith({
     List<String>? plantIds,
     String? title,
@@ -122,20 +124,20 @@ class CarePlan implements SyncEntity {
     String? inputNameSnapshot,
     double? dosageAmount,
     String? dosageUnit,
-    double? waterVolumeLiters,
+    Object? waterVolumeLiters = _unset,
     String? planMode,
     int? intervalDays,
-    double? targetTotalAmount,
+    Object? targetTotalAmount = _unset,
     double? completedAmount,
-    int? targetCount,
+    Object? targetCount = _unset,
     int? completedCount,
-    int? deadlineAt,
+    Object? deadlineAt = _unset,
     int? sortOrder,
-    int? lastExecutedAt,
+    Object? lastExecutedAt = _unset,
     bool? enabled,
     String? notes,
     int? updatedAt,
-    int? deletedAt,
+    Object? deletedAt = _unset,
   }) {
     return CarePlan(
       id: id,
@@ -146,21 +148,33 @@ class CarePlan implements SyncEntity {
       inputNameSnapshot: inputNameSnapshot ?? this.inputNameSnapshot,
       dosageAmount: dosageAmount ?? this.dosageAmount,
       dosageUnit: dosageUnit ?? this.dosageUnit,
-      waterVolumeLiters: waterVolumeLiters ?? this.waterVolumeLiters,
+      waterVolumeLiters: identical(waterVolumeLiters, _unset)
+          ? this.waterVolumeLiters
+          : waterVolumeLiters as double?,
       planMode: planMode ?? this.planMode,
       intervalDays: intervalDays ?? this.intervalDays,
-      targetTotalAmount: targetTotalAmount ?? this.targetTotalAmount,
+      targetTotalAmount: identical(targetTotalAmount, _unset)
+          ? this.targetTotalAmount
+          : targetTotalAmount as double?,
       completedAmount: completedAmount ?? this.completedAmount,
-      targetCount: targetCount ?? this.targetCount,
+      targetCount: identical(targetCount, _unset)
+          ? this.targetCount
+          : targetCount as int?,
       completedCount: completedCount ?? this.completedCount,
-      deadlineAt: deadlineAt ?? this.deadlineAt,
+      deadlineAt: identical(deadlineAt, _unset)
+          ? this.deadlineAt
+          : deadlineAt as int?,
       sortOrder: sortOrder ?? this.sortOrder,
-      lastExecutedAt: lastExecutedAt ?? this.lastExecutedAt,
+      lastExecutedAt: identical(lastExecutedAt, _unset)
+          ? this.lastExecutedAt
+          : lastExecutedAt as int?,
       enabled: enabled ?? this.enabled,
       notes: notes ?? this.notes,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      deletedAt: deletedAt ?? this.deletedAt,
+      deletedAt: identical(deletedAt, _unset)
+          ? this.deletedAt
+          : deletedAt as int?,
     );
   }
 

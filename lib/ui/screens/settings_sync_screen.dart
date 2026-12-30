@@ -7,6 +7,7 @@ import '../../providers/agro_provider.dart';
 import '../../services/webdav/webdav_client.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/debug_logs_card.dart';
+import 'recycle_bin_screen.dart';
 
 class SettingsSyncScreen extends StatefulWidget {
   const SettingsSyncScreen({super.key});
@@ -127,7 +128,7 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
                     ],
                   ),
                   const Text(
-                    '开启后支持手机端直接双向同步，手机上传新数据或图片时 PC 会自动检测并拉取。',
+                    '开启后支持手机端直接双向同步，手机上传新数据或图片时 PC 会自动检测并拉取。注意：内置服务使用明文 HTTP + Basic 认证，请仅在受信任的局域网内启用。',
                     style: TextStyle(fontSize: 12),
                   ),
                   const SizedBox(height: 8),
@@ -382,27 +383,102 @@ class _SettingsSyncScreenState extends State<SettingsSyncScreen> {
         ),
         const SizedBox(height: 10),
         Card(
-          child: ListTile(
-            leading: const Icon(Icons.download_outlined),
-            title: const Text('导出全量数据备份 (JSON)'),
-            subtitle: const Text('导出所有植物、肥药库、打卡与日志记录'),
-            onTap: () async {
-              final jsonStr = await provider.repo.exportAllToJson();
-              final path = await FilePicker.platform.saveFile(
-                dialogTitle: '保存 JSON 备份',
-                fileName: 'agro_log_backup.json',
-              );
-              if (path != null) {
-                await File(path).writeAsString(jsonStr);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-                    SnackBar(content: Text('已导出至 $path')),
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.download_outlined),
+                title: const Text('导出全量数据备份 (JSON)'),
+                subtitle: const Text('导出所有植物、肥药库、打卡与日志记录'),
+                onTap: () async {
+                  final jsonStr = await provider.repo.exportAllToJson();
+                  final path = await FilePicker.platform.saveFile(
+                    dialogTitle: '保存 JSON 备份',
+                    fileName: 'agro_log_backup.json',
                   );
-                }
-              }
-            },
+                  if (path != null) {
+                    await File(path).writeAsString(jsonStr);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context)
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(content: Text('已导出至 $path')),
+                        );
+                    }
+                  }
+                },
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.table_chart_outlined),
+                title: const Text('导出施用台账 (CSV)'),
+                subtitle: const Text('生成兼容 Excel 的 UTF-8 CSV 施肥施药明细'),
+                onTap: () async {
+                  final csvStr = await provider.repo.exportApplicationLogsToCsv();
+                  final path = await FilePicker.platform.saveFile(
+                    dialogTitle: '保存 CSV 台账',
+                    fileName: 'agro_log_applications.csv',
+                  );
+                  if (path != null) {
+                    await File(path).writeAsString(csvStr);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context)
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(content: Text('已导出 CSV 至 $path')),
+                        );
+                    }
+                  }
+                },
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.upload_file_outlined),
+                title: const Text('从 JSON 备份导入恢复'),
+                subtitle: const Text('合并导入本地备份文件（同 ID 记录将被更新）'),
+                onTap: () async {
+                  final picked = await FilePicker.platform.pickFiles(
+                    dialogTitle: '选择 JSON 备份文件',
+                    type: FileType.custom,
+                    allowedExtensions: ['json'],
+                  );
+                  final filePath = picked?.files.single.path;
+                  if (filePath == null) return;
+                  try {
+                    final content = await File(filePath).readAsString();
+                    final res = await provider.importBackupJson(content);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context)
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              '导入完成：成功 ${res.imported} 条，跳过 ${res.skipped} 条',
+                            ),
+                          ),
+                        );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context)
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(content: Text('导入失败: $e')),
+                        );
+                    }
+                  }
+                },
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.restore_from_trash_outlined),
+                title: const Text('回收站 (已删除数据)'),
+                subtitle: const Text('查看、恢复或永久清除软删除的记录'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const RecycleBinScreen()),
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 10),

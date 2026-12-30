@@ -38,8 +38,10 @@ class PhotoLog implements SyncEntity {
   @override
   String get syncType => 'photo_log';
 
+  static const Object _unset = Object();
+
   PhotoLog copyWith({
-    String? plantId,
+    Object? plantId = _unset,
     int? loggedAt,
     String? caption,
     List<String>? tags,
@@ -48,11 +50,11 @@ class PhotoLog implements SyncEntity {
     int? imageWidth,
     int? imageHeight,
     int? updatedAt,
-    int? deletedAt,
+    Object? deletedAt = _unset,
   }) {
     return PhotoLog(
       id: id,
-      plantId: plantId ?? this.plantId,
+      plantId: identical(plantId, _unset) ? this.plantId : plantId as String?,
       loggedAt: loggedAt ?? this.loggedAt,
       caption: caption ?? this.caption,
       tags: tags ?? this.tags,
@@ -62,7 +64,9 @@ class PhotoLog implements SyncEntity {
       imageHeight: imageHeight ?? this.imageHeight,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      deletedAt: deletedAt ?? this.deletedAt,
+      deletedAt: identical(deletedAt, _unset)
+          ? this.deletedAt
+          : deletedAt as int?,
     );
   }
 

@@ -55,41 +55,51 @@ class ApplicationLog implements SyncEntity {
     return DateTime.now().millisecondsSinceEpoch < safeHarvestDate!;
   }
 
+  static const Object _unset = Object();
+
   ApplicationLog copyWith({
     String? plantId,
-    String? carePlanId,
+    Object? carePlanId = _unset,
     String? inputType,
     String? inputId,
     String? inputNameSnapshot,
     double? amount,
     String? unit,
-    double? waterVolumeLiters,
+    Object? waterVolumeLiters = _unset,
     double? resolvedMassGrams,
     int? appliedAt,
-    int? safeHarvestDate,
+    Object? safeHarvestDate = _unset,
     String? source,
     String? notes,
     int? updatedAt,
-    int? deletedAt,
+    Object? deletedAt = _unset,
   }) {
     return ApplicationLog(
       id: id,
       plantId: plantId ?? this.plantId,
-      carePlanId: carePlanId ?? this.carePlanId,
+      carePlanId: identical(carePlanId, _unset)
+          ? this.carePlanId
+          : carePlanId as String?,
       inputType: inputType ?? this.inputType,
       inputId: inputId ?? this.inputId,
       inputNameSnapshot: inputNameSnapshot ?? this.inputNameSnapshot,
       amount: amount ?? this.amount,
       unit: unit ?? this.unit,
-      waterVolumeLiters: waterVolumeLiters ?? this.waterVolumeLiters,
+      waterVolumeLiters: identical(waterVolumeLiters, _unset)
+          ? this.waterVolumeLiters
+          : waterVolumeLiters as double?,
       resolvedMassGrams: resolvedMassGrams ?? this.resolvedMassGrams,
       appliedAt: appliedAt ?? this.appliedAt,
-      safeHarvestDate: safeHarvestDate ?? this.safeHarvestDate,
+      safeHarvestDate: identical(safeHarvestDate, _unset)
+          ? this.safeHarvestDate
+          : safeHarvestDate as int?,
       source: source ?? this.source,
       notes: notes ?? this.notes,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      deletedAt: deletedAt ?? this.deletedAt,
+      deletedAt: identical(deletedAt, _unset)
+          ? this.deletedAt
+          : deletedAt as int?,
     );
   }
 

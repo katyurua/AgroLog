@@ -53,6 +53,8 @@ class MacroFertilizer implements SyncEntity {
   String get npkLabel =>
       '${nPercent.toStringAsFixed(1)}-${p2o5Percent.toStringAsFixed(1)}-${k2oPercent.toStringAsFixed(1)}';
 
+  static const Object _unset = Object();
+
   MacroFertilizer copyWith({
     String? name,
     String? brand,
@@ -61,15 +63,15 @@ class MacroFertilizer implements SyncEntity {
     double? p2o5Percent,
     double? k2oPercent,
     double? densityGPerMl,
-    double? defaultDilutionRatio,
-    String? defaultUnit,
-    double? pricePerKg,
-    double? phReference,
-    double? ecReference,
+    Object? defaultDilutionRatio = _unset,
+    Object? defaultUnit = _unset,
+    Object? pricePerKg = _unset,
+    Object? phReference = _unset,
+    Object? ecReference = _unset,
     Map<String, double>? extraMicroPercent,
     String? notes,
     int? updatedAt,
-    int? deletedAt,
+    Object? deletedAt = _unset,
   }) {
     return MacroFertilizer(
       id: id,
@@ -80,16 +82,28 @@ class MacroFertilizer implements SyncEntity {
       p2o5Percent: p2o5Percent ?? this.p2o5Percent,
       k2oPercent: k2oPercent ?? this.k2oPercent,
       densityGPerMl: densityGPerMl ?? this.densityGPerMl,
-      defaultDilutionRatio: defaultDilutionRatio ?? this.defaultDilutionRatio,
-      defaultUnit: defaultUnit ?? this.defaultUnit,
-      pricePerKg: pricePerKg ?? this.pricePerKg,
-      phReference: phReference ?? this.phReference,
-      ecReference: ecReference ?? this.ecReference,
+      defaultDilutionRatio: identical(defaultDilutionRatio, _unset)
+          ? this.defaultDilutionRatio
+          : defaultDilutionRatio as double?,
+      defaultUnit: identical(defaultUnit, _unset)
+          ? this.defaultUnit
+          : defaultUnit as String?,
+      pricePerKg: identical(pricePerKg, _unset)
+          ? this.pricePerKg
+          : pricePerKg as double?,
+      phReference: identical(phReference, _unset)
+          ? this.phReference
+          : phReference as double?,
+      ecReference: identical(ecReference, _unset)
+          ? this.ecReference
+          : ecReference as double?,
       extraMicroPercent: extraMicroPercent ?? this.extraMicroPercent,
       notes: notes ?? this.notes,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      deletedAt: deletedAt ?? this.deletedAt,
+      deletedAt: identical(deletedAt, _unset)
+          ? this.deletedAt
+          : deletedAt as int?,
     );
   }
 

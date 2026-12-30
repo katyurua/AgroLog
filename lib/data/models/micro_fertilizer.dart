@@ -58,6 +58,8 @@ class MicroFertilizer implements SyncEntity {
     return microStr;
   }
 
+  static const Object _unset = Object();
+
   MicroFertilizer copyWith({
     String? name,
     String? brand,
@@ -67,10 +69,10 @@ class MicroFertilizer implements SyncEntity {
     double? k2oPercent,
     Map<String, double>? elementPercents,
     double? densityGPerMl,
-    double? defaultDilutionRatio,
+    Object? defaultDilutionRatio = _unset,
     String? notes,
     int? updatedAt,
-    int? deletedAt,
+    Object? deletedAt = _unset,
   }) {
     return MicroFertilizer(
       id: id,
@@ -82,11 +84,15 @@ class MicroFertilizer implements SyncEntity {
       k2oPercent: k2oPercent ?? this.k2oPercent,
       elementPercents: elementPercents ?? this.elementPercents,
       densityGPerMl: densityGPerMl ?? this.densityGPerMl,
-      defaultDilutionRatio: defaultDilutionRatio ?? this.defaultDilutionRatio,
+      defaultDilutionRatio: identical(defaultDilutionRatio, _unset)
+          ? this.defaultDilutionRatio
+          : defaultDilutionRatio as double?,
       notes: notes ?? this.notes,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      deletedAt: deletedAt ?? this.deletedAt,
+      deletedAt: identical(deletedAt, _unset)
+          ? this.deletedAt
+          : deletedAt as int?,
     );
   }
 

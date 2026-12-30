@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/nutrient_elements.dart';
-import '../../core/utils/nutrient_calculator.dart';
 import '../../data/models/growth_regulator.dart';
 import '../../data/models/macro_fertilizer.dart';
 import '../../data/models/micro_fertilizer.dart';
 import '../../data/models/pesticide.dart';
 import '../../providers/agro_provider.dart';
 import '../widgets/confirm_delete_dialog.dart';
+import '../widgets/dilution_calculator_dialog.dart';
 
 class InputsScreen extends StatefulWidget {
   final int initialTab;
@@ -905,91 +905,9 @@ class _InputsScreenState extends State<InputsScreen>
   }
 
   static Future<void> _showDilutionCalculator(BuildContext context) async {
-    final waterCtrl = TextEditingController(text: '15');
-    final valueCtrl = TextEditingController(text: '1000');
-    String mode = 'ratio';
-
     await showDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) {
-          final water = double.tryParse(waterCtrl.text) ?? 0;
-          final val = double.tryParse(valueCtrl.text) ?? 0;
-          String resultText = '';
-          if (mode == 'ratio') {
-            final res = NutrientCalculator.fromDilutionRatio(
-              waterLiters: water,
-              dilutionRatio: val,
-            );
-            resultText =
-                '需药/肥量: ${res.productMlOrG.toStringAsFixed(2)} ml (或按比重折算 g)\n等效浓度: ${res.approxPpm.toStringAsFixed(1)} ppm';
-          } else {
-            final res = NutrientCalculator.fromTargetPpm(
-              waterLiters: water,
-              targetPpm: val,
-            );
-            resultText =
-                '需药/肥量: ${res.productGrams.toStringAsFixed(3)} g (或按比重折算 ml)\n等效倍率: 1:${res.equivalentRatio.toStringAsFixed(0)} 倍';
-          }
-
-          return AlertDialog(
-            title: const Text('稀释倍率 / PPM 配比计算器'),
-            content: SizedBox(
-              width: 360,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'ratio', label: Text('按倍率计算')),
-                      ButtonSegment(value: 'ppm', label: Text('按 PPM 计算')),
-                    ],
-                    selected: {mode},
-                    onSelectionChanged: (s) => setState(() {
-                      mode = s.first;
-                      valueCtrl.text = mode == 'ratio' ? '1000' : '50';
-                    }),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: waterCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: '兑水量 (L 升)'),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: valueCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: mode == 'ratio' ? '稀释倍率 (如 1000)' : '目标 ppm',
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Theme.of(ctx).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(resultText,
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx), child: const Text('关闭')),
-            ],
-          );
-        },
-      ),
+      builder: (_) => const DilutionCalculatorDialog(),
     );
   }
 }

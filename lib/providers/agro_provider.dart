@@ -310,25 +310,16 @@ class AgroProvider extends ChangeNotifier {
   }
 
   Future<void> refreshAnalytics() async {
-    currentNutrientSummary = await repo.computeNutrientSummary(
+    final bundle = await repo.computeAnalyticsBundle(
       plantId: selectedAnalyticsPlantId,
       startDate: chartStartDate,
       endDate: chartEndDate,
+      annualBoardYear: annualBoardYear,
     );
-    monthlyTrend = await repo.computeMonthlyNutrientTrend(
-      plantId: selectedAnalyticsPlantId,
-      startDate: chartStartDate,
-      endDate: chartEndDate,
-    );
-    annualPlantTotals = await repo.computeAnnualPlantTotals(annualBoardYear);
-    final startMs = DateTime(chartStartDate.year, chartStartDate.month, chartStartDate.day)
-        .millisecondsSinceEpoch;
-    final endMs = DateTime(chartEndDate.year, chartEndDate.month, chartEndDate.day, 23, 59, 59, 999)
-        .millisecondsSinceEpoch;
-    analyticsRawLogs = await repo.getApplicationLogs(
-      startMs: startMs,
-      endMs: endMs,
-    );
+    currentNutrientSummary = bundle.summary;
+    monthlyTrend = bundle.monthlyTrend;
+    annualPlantTotals = bundle.annualPlantTotals;
+    analyticsRawLogs = bundle.rawLogs;
     AppLogger.instance.info(
       'Analytics',
       '刷新统计: plantId=$selectedAnalyticsPlantId, range=${chartStartDate.toIso8601String().substring(0, 10)}~${chartEndDate.toIso8601String().substring(0, 10)}, rawLogs=${analyticsRawLogs.length}, totalLogs=${applicationLogs.length}, macroG=${currentNutrientSummary.macroFertilizerG.toStringAsFixed(2)}, microG=${currentNutrientSummary.microFertilizerG.toStringAsFixed(2)}',
@@ -686,6 +677,79 @@ class AgroProvider extends ChangeNotifier {
     await refreshAll();
     await refreshAnalytics();
     _scheduleAutoSync();
+  }
+
+  // ---------------- Tank Mix (Batch Recording) ----------------
+
+  Future<int> recordTankMix({
+    required List<String> plantIds,
+    required List<({String inputType, String inputId, double amount, String unit})> items,
+    required double waterVolumeLiters,
+    required DateTime appliedAt,
+    String notes = '',
+  }) async {
+    if (plantIds.isEmpty || items.isEmpty) return 0;
+    final mixNote = notes.isEmpty ? '混配记录 (${items.length} 种投入品)' : '混配记录: $notes';
+    int count = 0;
+    for (final pid in plantIds) {
+      for (final item in items) {
+        if (!item.amount.isFinite || item.amount <= 0) continue;
+        await recordApplication(
+          plantId: pid,
+          inputType: item.inputType,
+          inputId: item.inputId,
+          amount: item.amount,
+          unit: item.unit,
+          waterVolumeLiters: waterVolumeLiters,
+          appliedAt: appliedAt,
+          source: 'tank_mix',
+          notes: mixNote,
+          skipRefresh: true,
+          updateSelectedPlant: false,
+        );
+        count++;
+      }
+    }
+    AppLogger.instance.info(
+      'TankMix',
+      '批量混配保存完成: plants=${plantIds.length}, items=${items.length}, logs=$count, water=${waterVolumeLiters}L',
+    );
+    await refreshAll();
+    await refreshAnalytics();
+    _scheduleAutoSync();
+    return count;
+  }
+
+  // ---------------- Backup Import & Recycle Bin ----------------
+
+  Future<({int imported, int skipped})> importBackupJson(String jsonStr) async {
+    final result = await repo.importAllFromJson(jsonStr);
+    AppLogger.instance.info(
+      'Backup',
+      '导入 JSON 备份完成: imported=${result.imported}, skipped=${result.skipped}',
+    );
+    await refreshAll();
+    await refreshAnalytics();
+    _scheduleAutoSync();
+    return result;
+  }
+
+  Future<List<DeletedRecordEntry>> getDeletedRecords() =>
+      repo.getDeletedEntities();
+
+  Future<void> restoreDeletedRecord(String table, String id) async {
+    await repo.restoreEntity(table, id);
+    AppLogger.instance.info('RecycleBin', '恢复已删除记录: table=$table, id=$id');
+    await refreshAll();
+    await refreshAnalytics();
+    _scheduleAutoSync();
+  }
+
+  Future<void> purgeDeletedRecord(String table, String id) async {
+    await repo.purgeEntity(table, id);
+    AppLogger.instance.info('RecycleBin', '永久删除记录: table=$table, id=$id');
+    await refreshAll();
+    await refreshAnalytics();
   }
 
   // ---------------- Settings & WebDAV Sync ----------------

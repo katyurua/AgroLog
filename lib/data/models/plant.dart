@@ -48,6 +48,8 @@ class Plant implements SyncEntity {
     return diff > 0 ? (diff ~/ Duration.millisecondsPerDay) : 0;
   }
 
+  static const Object _unset = Object();
+
   Plant copyWith({
     String? name,
     String? variety,
@@ -56,12 +58,12 @@ class Plant implements SyncEntity {
     int? plantedDate,
     String? growthStage,
     int? quantity,
-    double? areaSqm,
-    int? expectedHarvestDays,
+    Object? areaSqm = _unset,
+    Object? expectedHarvestDays = _unset,
     String? status,
     String? notes,
     int? updatedAt,
-    int? deletedAt,
+    Object? deletedAt = _unset,
   }) {
     return Plant(
       id: id,
@@ -72,13 +74,17 @@ class Plant implements SyncEntity {
       plantedDate: plantedDate ?? this.plantedDate,
       growthStage: growthStage ?? this.growthStage,
       quantity: quantity ?? this.quantity,
-      areaSqm: areaSqm ?? this.areaSqm,
-      expectedHarvestDays: expectedHarvestDays ?? this.expectedHarvestDays,
+      areaSqm: identical(areaSqm, _unset) ? this.areaSqm : areaSqm as double?,
+      expectedHarvestDays: identical(expectedHarvestDays, _unset)
+          ? this.expectedHarvestDays
+          : expectedHarvestDays as int?,
       status: status ?? this.status,
       notes: notes ?? this.notes,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      deletedAt: deletedAt ?? this.deletedAt,
+      deletedAt: identical(deletedAt, _unset)
+          ? this.deletedAt
+          : deletedAt as int?,
     );
   }
 

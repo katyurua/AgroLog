@@ -35,14 +35,48 @@ class WebDavSyncEngine {
   final AgroRepository _repo;
   final WebDavClient _client;
   final String _clientId;
+  final int maxConcurrency;
 
   WebDavSyncEngine({
     required AgroRepository repo,
     required WebDavClient client,
     String? clientId,
+    this.maxConcurrency = 4,
   })  : _repo = repo,
         _client = client,
         _clientId = clientId ?? const Uuid().v4();
+
+  Future<void> _runPooled<T>(
+    List<T> items,
+    Future<void> Function(T item) task,
+  ) async {
+    if (items.isEmpty) return;
+    final limit = maxConcurrency < 1 ? 1 : maxConcurrency;
+    var index = 0;
+    Future<void> worker() async {
+      while (true) {
+        if (index >= items.length) return;
+        final current = items[index++];
+        await task(current);
+      }
+    }
+    final workers = List.generate(
+      limit > items.length ? items.length : limit,
+      (_) => worker(),
+    );
+    await Future.wait(workers);
+  }
+
+  void _checkClockSkew(String itemId, int remoteUpdatedAt) {
+    final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final diffMs = remoteUpdatedAt - nowMs;
+    if (diffMs > 5 * 60 * 1000) {
+      AppLogger.instance.warn(
+        'WebDAVSync',
+        '检测到远端记录时钟超前 (>5 分钟): id=$itemId, aheadSec=${(diffMs / 1000).round()}',
+      );
+    }
+  }
 
   Future<SyncResult> synchronize({
     void Function(String message)? onProgress,
@@ -162,6 +196,7 @@ class WebDavSyncEngine {
               continue;
             }
             final remoteUpdatedAt = (decoded['updated_at'] as int?) ?? 0;
+            _checkClockSkew(id, remoteUpdatedAt);
             if (remoteUpdatedAt > localEntity.updatedAt) {
               await _repo.upsertFromSyncJson(decoded);
               await _repo.upsertSyncState(
@@ -207,23 +242,24 @@ class WebDavSyncEngine {
         }
       }
 
-      // 2. Upload local items that do not exist on remote yet
-      for (final localEntity in localEntities) {
-        if (!remoteMap.containsKey(localEntity.id)) {
-          final newEtag = await _client.putText(
-            'items/${localEntity.id}.json',
-            jsonEncode(localEntity.toJson()),
-          );
-          await _repo.upsertSyncState(
-            itemId: localEntity.id,
-            itemType: localEntity.syncType,
-            remoteEtag: newEtag,
-            remoteUpdatedAt: localEntity.updatedAt,
-            localUpdatedAt: localEntity.updatedAt,
-          );
-          uploadedItems++;
-        }
-      }
+      // 2. Upload local items that do not exist on remote yet (pooled concurrency)
+      final toUpload = localEntities
+          .where((e) => !remoteMap.containsKey(e.id))
+          .toList();
+      await _runPooled(toUpload, (localEntity) async {
+        final newEtag = await _client.putText(
+          'items/${localEntity.id}.json',
+          jsonEncode(localEntity.toJson()),
+        );
+        await _repo.upsertSyncState(
+          itemId: localEntity.id,
+          itemType: localEntity.syncType,
+          remoteEtag: newEtag,
+          remoteUpdatedAt: localEntity.updatedAt,
+          localUpdatedAt: localEntity.updatedAt,
+        );
+        uploadedItems++;
+      });
 
       // 3. Sync WebP image resources
       onProgress?.call('正在同步 WebP 图像资源...');
@@ -235,15 +271,17 @@ class WebDavSyncEngine {
       };
 
       final allPhotos = await _repo.getPhotoLogs();
-      for (final PhotoLog photo in allPhotos) {
+      final activeFilenames = <String>{};
+      await _runPooled(allPhotos, (PhotoLog photo) async {
         final safeFilename = p.basename(photo.imageFilename);
         if (safeFilename.isEmpty || safeFilename != photo.imageFilename) {
           AppLogger.instance.warn(
             'WebDAVSync',
             '跳过非法图片文件名: ${photo.imageFilename}',
           );
-          continue;
+          return;
         }
+        activeFilenames.add(safeFilename);
         final localFile = File(p.join(imagesDir, safeFilename));
         final hasLocal = await localFile.exists();
         final hasRemote = remoteResNames.contains(safeFilename);
@@ -261,11 +299,37 @@ class WebDavSyncEngine {
                 'WebDAVSync',
                 '图片 SHA-256 校验失败，已跳过写入: $safeFilename',
               );
-              continue;
+              return;
             }
           }
           await localFile.writeAsBytes(bytes, flush: true);
           downloadedResources++;
+        }
+      });
+
+      // Clean up orphaned resources belonging to soft-deleted photo logs
+      final deletedPhotoFilenames = localEntities
+          .whereType<PhotoLog>()
+          .where((p) => p.deletedAt != null)
+          .map((p) => p.imageFilename)
+          .toSet();
+      for (final orphan in deletedPhotoFilenames) {
+        final safeName = p.basename(orphan);
+        if (safeName.isEmpty ||
+            safeName != orphan ||
+            activeFilenames.contains(safeName)) {
+          continue;
+        }
+        final localFile = File(p.join(imagesDir, safeName));
+        if (await localFile.exists()) {
+          await localFile.delete().catchError((_) => localFile);
+        }
+        if (remoteResNames.contains(safeName)) {
+          await _client.delete('resources/$safeName').catchError((_) {});
+          AppLogger.instance.info(
+            'WebDAVSync',
+            '已清理软删除照片的孤立远端资源: $safeName',
+          );
         }
       }
 

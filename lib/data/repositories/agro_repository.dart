@@ -38,6 +38,36 @@ class AnnualPlantTotal {
   });
 }
 
+class AnalyticsBundle {
+  final NutrientSummary summary;
+  final List<MonthlyNutrientPoint> monthlyTrend;
+  final List<AnnualPlantTotal> annualPlantTotals;
+  final List<ApplicationLog> rawLogs;
+
+  const AnalyticsBundle({
+    required this.summary,
+    required this.monthlyTrend,
+    required this.annualPlantTotals,
+    required this.rawLogs,
+  });
+}
+
+class DeletedRecordEntry {
+  final String id;
+  final String table;
+  final String typeLabel;
+  final String title;
+  final int deletedAt;
+
+  const DeletedRecordEntry({
+    required this.id,
+    required this.table,
+    required this.typeLabel,
+    required this.title,
+    required this.deletedAt,
+  });
+}
+
 class AgroRepository {
   final DatabaseHelper _dbHelper;
   final Uuid _uuid = const Uuid();
@@ -595,9 +625,211 @@ class AgroRepository {
     );
   }
 
+  Future<AnalyticsBundle> computeAnalyticsBundle({
+    required String? plantId,
+    required DateTime startDate,
+    required DateTime endDate,
+    required int annualBoardYear,
+  }) async {
+    final rangeStartMs = DateTime(startDate.year, startDate.month, startDate.day)
+        .millisecondsSinceEpoch;
+    final rangeEndMs =
+        DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59, 999)
+            .millisecondsSinceEpoch;
+    final yearStartMs = DateTime(annualBoardYear, 1, 1).millisecondsSinceEpoch;
+    final yearEndMs =
+        DateTime(annualBoardYear, 12, 31, 23, 59, 59, 999).millisecondsSinceEpoch;
+
+    final fetchStart = rangeStartMs < yearStartMs ? rangeStartMs : yearStartMs;
+    final fetchEnd = rangeEndMs > yearEndMs ? rangeEndMs : yearEndMs;
+
+    final allLogs = await getApplicationLogs(startMs: fetchStart, endMs: fetchEnd);
+    final macros = {
+      for (final m in await getMacroFertilizers(includeDeleted: true)) m.id: m
+    };
+    final micros = {
+      for (final m in await getMicroFertilizers(includeDeleted: true)) m.id: m
+    };
+    final plantNames = {for (final p in await getPlants()) p.id: p.name};
+
+    final rawLogs = allLogs
+        .where((l) => l.appliedAt >= rangeStartMs && l.appliedAt <= rangeEndMs)
+        .toList();
+    final scopedLogs = plantId == null
+        ? rawLogs
+        : rawLogs.where((l) => l.plantId == plantId).toList();
+
+    final summary = _summarizeLogs(scopedLogs, macros, micros);
+
+    final grouped = <String, List<ApplicationLog>>{};
+    var cursor = DateTime(startDate.year, startDate.month, 1);
+    final endMonth = DateTime(endDate.year, endDate.month, 1);
+    while (!cursor.isAfter(endMonth)) {
+      final key =
+          '${cursor.year}-${cursor.month.toString().padLeft(2, '0')}';
+      grouped[key] = [];
+      cursor = DateTime(cursor.year, cursor.month + 1, 1);
+    }
+    for (final log in scopedLogs) {
+      final dt = DateTime.fromMillisecondsSinceEpoch(log.appliedAt);
+      final key = '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
+      grouped.putIfAbsent(key, () => []).add(log);
+    }
+    final keys = grouped.keys.toList()..sort();
+    final monthlyTrend = keys.map((key) {
+      final monthNum = int.tryParse(key.split('-').last) ?? 1;
+      return MonthlyNutrientPoint(
+        monthKey: key,
+        label: '$monthNum月',
+        summary: _summarizeLogs(grouped[key]!, macros, micros),
+      );
+    }).toList();
+
+    final byPlant = <String, List<ApplicationLog>>{};
+    for (final log in allLogs) {
+      if (log.isFertilizer &&
+          log.appliedAt >= yearStartMs &&
+          log.appliedAt <= yearEndMs) {
+        byPlant.putIfAbsent(log.plantId, () => []).add(log);
+      }
+    }
+    final annualTotals = byPlant.entries.map((entry) {
+      return AnnualPlantTotal(
+        plantId: entry.key,
+        plantName: plantNames[entry.key] ?? '未知植物',
+        summary: _summarizeLogs(entry.value, macros, micros),
+      );
+    }).toList()
+      ..sort((a, b) =>
+          b.summary.totalFertilizerG.compareTo(a.summary.totalFertilizerG));
+
+    return AnalyticsBundle(
+      summary: summary,
+      monthlyTrend: monthlyTrend,
+      annualPlantTotals: annualTotals,
+      rawLogs: rawLogs,
+    );
+  }
+
   Future<String> exportAllToJson() async {
     final entities = await getAllSyncEntities();
     return const JsonEncoder.withIndent('  ')
         .convert(entities.map((e) => e.toJson()).toList());
+  }
+
+  Future<({int imported, int skipped})> importAllFromJson(String jsonStr) async {
+    final decoded = jsonDecode(jsonStr);
+    if (decoded is! List) {
+      throw const FormatException('备份文件格式错误：根节点必须是 JSON 数组');
+    }
+    int imported = 0;
+    int skipped = 0;
+    for (final item in decoded) {
+      if (item is! Map<String, dynamic>) {
+        skipped++;
+        continue;
+      }
+      final type = item['type_'] as String?;
+      if (type == null || type.isEmpty) {
+        skipped++;
+        continue;
+      }
+      try {
+        await upsertFromSyncJson(item);
+        imported++;
+      } catch (_) {
+        skipped++;
+      }
+    }
+    return (imported: imported, skipped: skipped);
+  }
+
+  String _csvEscape(Object? v) {
+    final s = (v ?? '').toString();
+    if (s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r')) {
+      return '"${s.replaceAll('"', '""')}"';
+    }
+    return s;
+  }
+
+  Future<String> exportApplicationLogsToCsv() async {
+    final logs = await getApplicationLogs();
+    final plantMap = {for (final p in await getPlants()) p.id: p.name};
+    final buf = StringBuffer();
+    // UTF-8 BOM for Microsoft Excel compatibility
+    buf.write('﻿');
+    buf.writeln('施用时间,植物名称,投入品类型,产品名称,用量,单位,兑水量(L),折算质量(g),来源,备注');
+    for (final log in logs) {
+      final dt = DateTime.fromMillisecondsSinceEpoch(log.appliedAt).toIso8601String();
+      final row = [
+        dt,
+        plantMap[log.plantId] ?? log.plantId,
+        log.inputType,
+        log.inputNameSnapshot,
+        log.amount,
+        log.unit,
+        log.waterVolumeLiters ?? '',
+        log.resolvedMassGrams.toStringAsFixed(3),
+        log.source,
+        log.notes,
+      ].map(_csvEscape).join(',');
+      buf.writeln(row);
+    }
+    return buf.toString();
+  }
+
+  // ---------------- Recycle Bin ----------------
+
+  Future<List<DeletedRecordEntry>> getDeletedEntities() async {
+    final db = await _db;
+    const specs = [
+      ('plants', '植物', 'name'),
+      ('care_plans', '打卡方案', 'title'),
+      ('application_logs', '施用记录', 'input_name_snapshot'),
+      ('macro_fertilizers', '大量元素肥', 'name'),
+      ('micro_fertilizers', '中微量元素肥', 'name'),
+      ('growth_regulators', '生长调节剂', 'name'),
+      ('pesticides', '农药', 'name'),
+      ('photo_logs', '图像日志', 'caption'),
+      ('harvest_logs', '采收记录', 'unit'),
+    ];
+    final result = <DeletedRecordEntry>[];
+    for (final (table, label, titleCol) in specs) {
+      final rows = await db.query(
+        table,
+        columns: ['id', titleCol, 'deleted_at'],
+        where: 'deleted_at IS NOT NULL',
+        orderBy: 'deleted_at DESC',
+      );
+      for (final row in rows) {
+        final rawTitle = (row[titleCol] ?? '').toString().trim();
+        result.add(DeletedRecordEntry(
+          id: row['id'] as String,
+          table: table,
+          typeLabel: label,
+          title: rawTitle.isEmpty ? '(未命名)' : rawTitle,
+          deletedAt: (row['deleted_at'] as int?) ?? 0,
+        ));
+      }
+    }
+    result.sort((a, b) => b.deletedAt.compareTo(a.deletedAt));
+    return result;
+  }
+
+  Future<void> restoreEntity(String table, String id) async {
+    final db = await _db;
+    final now = nowMs();
+    await db.update(
+      table,
+      {'deleted_at': null, 'updated_at': now},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> purgeEntity(String table, String id) async {
+    final db = await _db;
+    await db.delete(table, where: 'id = ?', whereArgs: [id]);
+    await db.delete('sync_state', where: 'item_id = ?', whereArgs: [id]);
   }
 }

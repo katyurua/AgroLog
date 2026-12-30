@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../providers/agro_provider.dart';
 import '../widgets/check_in_feedback.dart';
 import '../widgets/manual_application_dialog.dart';
+import '../widgets/tank_mix_dialog.dart';
 
 class DashboardScreen extends StatelessWidget {
   final ValueChanged<int>? onNavigateTab;
@@ -99,7 +100,9 @@ class DashboardScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               FilledButton.icon(
                 onPressed: provider.plants.isEmpty
@@ -110,6 +113,16 @@ class DashboardScreen extends StatelessWidget {
                         ),
                 icon: const Icon(Icons.add_task, size: 18),
                 label: const Text('手动记录施肥 / 用药'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: provider.plants.isEmpty
+                    ? null
+                    : () => showDialog(
+                          context: context,
+                          builder: (_) => const TankMixDialog(),
+                        ),
+                icon: const Icon(Icons.science_outlined, size: 18),
+                label: const Text('混配批量记录'),
               ),
             ],
           ),
