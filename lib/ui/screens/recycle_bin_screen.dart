@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../data/repositories/agro_repository.dart';
 import '../../providers/agro_provider.dart';
-import 'confirm_delete_dialog.dart';
+import '../widgets/confirm_delete_dialog.dart';
 
 /// 已软删除数据回收站页面：支持一键恢复或永久清除
 class RecycleBinScreen extends StatefulWidget {

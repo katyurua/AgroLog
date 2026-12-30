@@ -41,7 +41,7 @@ void main() {
     });
 
     test('Plant and ApplicationLog copyWith can clear nullable fields', () {
-      final plant = Plant(
+      const plant = Plant(
         id: 'p-1',
         name: '番茄',
         plantedDate: 1000,
@@ -60,7 +60,7 @@ void main() {
       expect(restored.expectedHarvestDays, isNull);
       expect(restored.deletedAt, isNull);
 
-      final log = ApplicationLog(
+      const log = ApplicationLog(
         id: 'l-1',
         plantId: 'p-1',
         carePlanId: 'cp-1',
