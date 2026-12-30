@@ -170,11 +170,13 @@ class AgroProvider extends ChangeNotifier {
     final now = DateTime.now();
     final startStr = await repo.getSetting('chart_start_date');
     final endStr = await repo.getSetting('chart_end_date');
-    chartStartDate = startStr != null
-        ? DateTime.fromMillisecondsSinceEpoch(int.parse(startStr))
+    final startMs = startStr != null ? int.tryParse(startStr) : null;
+    final endMs = endStr != null ? int.tryParse(endStr) : null;
+    chartStartDate = startMs != null
+        ? DateTime.fromMillisecondsSinceEpoch(startMs)
         : DateTime(now.year, 1, 1);
-    chartEndDate = endStr != null
-        ? DateTime.fromMillisecondsSinceEpoch(int.parse(endStr))
+    chartEndDate = endMs != null
+        ? DateTime.fromMillisecondsSinceEpoch(endMs)
         : now;
 
     analyticsMode = await repo.getSetting('analytics_mode') ?? 'macro';
@@ -346,6 +348,7 @@ class AgroProvider extends ChangeNotifier {
   Future<void> deleteMacroFertilizer(String id) async {
     await repo.deleteMacroFertilizer(id);
     await refreshAll();
+    await refreshAnalytics();
     _scheduleAutoSync();
   }
 
@@ -359,6 +362,7 @@ class AgroProvider extends ChangeNotifier {
   Future<void> deleteMicroFertilizer(String id) async {
     await repo.deleteMicroFertilizer(id);
     await refreshAll();
+    await refreshAnalytics();
     _scheduleAutoSync();
   }
 
@@ -397,6 +401,7 @@ class AgroProvider extends ChangeNotifier {
   Future<void> deletePlant(String id) async {
     await repo.deletePlant(id);
     await refreshAll();
+    await refreshAnalytics();
     _scheduleAutoSync();
   }
 
@@ -427,6 +432,13 @@ class AgroProvider extends ChangeNotifier {
     final targetIds = plan.plantIds
         .where((id) => plants.any((p) => p.id == id))
         .toList();
+    if (targetIds.isEmpty) {
+      AppLogger.instance.warn(
+        'CarePlan',
+        '打卡方案跳过: planId=${plan.id}, title=${plan.title}, 无有效关联植物',
+      );
+      return;
+    }
     for (final pid in targetIds) {
       await recordApplication(
         plantId: pid,
@@ -439,15 +451,23 @@ class AgroProvider extends ChangeNotifier {
         appliedAt: nowDt,
         source: 'check_in',
         notes: '打卡方案: ${plan.title}',
+        skipRefresh: true,
+        updateSelectedPlant: false,
       );
     }
+    final amountDelta = plan.dosageAmount * targetIds.length;
     await repo.saveCarePlan(plan.copyWith(
-      completedAmount: plan.completedAmount + plan.dosageAmount,
+      completedAmount: plan.completedAmount + amountDelta,
       completedCount: plan.completedCount + 1,
       lastExecutedAt: nowDt.millisecondsSinceEpoch,
       updatedAt: repo.nowMs(),
     ));
+    AppLogger.instance.info(
+      'CarePlan',
+      '打卡完成: planId=${plan.id}, title=${plan.title}, plants=${targetIds.length}, delta=$amountDelta ${plan.dosageUnit}',
+    );
     await refreshAll();
+    await refreshAnalytics();
     _scheduleAutoSync();
   }
 
@@ -462,6 +482,8 @@ class AgroProvider extends ChangeNotifier {
     required DateTime appliedAt,
     String source = 'manual',
     String notes = '',
+    bool skipRefresh = false,
+    bool updateSelectedPlant = true,
   }) async {
     String nameSnapshot = '';
     double density = 1.0;
@@ -526,16 +548,37 @@ class AgroProvider extends ChangeNotifier {
       'ApplicationLog',
       '保存记录: id=${log.id}, plant=$plantId, type=$inputType, name=$nameSnapshot, amount=$amount $unit, massG=${resolvedMassG.toStringAsFixed(3)}, appliedAt=${appliedAt.toIso8601String()}',
     );
-    if (log.isFertilizer) {
+    if (updateSelectedPlant && log.isFertilizer) {
       selectedAnalyticsPlantId = plantId;
     }
-    await refreshAll();
-    await refreshAnalytics();
-    _scheduleAutoSync();
+    if (!skipRefresh) {
+      await refreshAll();
+      await refreshAnalytics();
+      _scheduleAutoSync();
+    }
   }
 
   Future<void> deleteApplicationLog(String id) async {
+    final target = applicationLogs.where((l) => l.id == id).firstOrNull;
     await repo.deleteApplicationLog(id);
+    if (target?.carePlanId != null) {
+      final plan =
+          carePlans.where((c) => c.id == target!.carePlanId).firstOrNull;
+      if (plan != null) {
+        final rolledAmount =
+            (plan.completedAmount - target!.amount).clamp(0.0, double.infinity);
+        final rolledCount = plan.completedCount > 0 ? plan.completedCount - 1 : 0;
+        await repo.saveCarePlan(plan.copyWith(
+          completedAmount: rolledAmount,
+          completedCount: rolledCount,
+          updatedAt: repo.nowMs(),
+        ));
+        AppLogger.instance.info(
+          'CarePlan',
+          '回滚打卡进度: planId=${plan.id}, removedLog=${target.id}, amount=$rolledAmount, count=$rolledCount',
+        );
+      }
+    }
     await refreshAll();
     await refreshAnalytics();
     _scheduleAutoSync();
@@ -732,7 +775,16 @@ class AgroProvider extends ChangeNotifier {
       password: webdavPass,
     );
     try {
-      final engine = WebDavSyncEngine(repo: repo, client: client);
+      var clientId = await repo.getSetting('webdav_client_id');
+      if (clientId == null || clientId.isEmpty) {
+        clientId = repo.newId();
+        await repo.setSetting('webdav_client_id', clientId);
+      }
+      final engine = WebDavSyncEngine(
+        repo: repo,
+        client: client,
+        clientId: clientId,
+      );
       final result = await engine.synchronize(
         onProgress: (msg) {
           syncStatusMessage = msg;

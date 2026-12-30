@@ -78,5 +78,40 @@ void main() {
       expect(ppmRes.productGrams, closeTo(1.0, 1e-6));
       expect(ppmRes.equivalentRatio, closeTo(10000.0, 1e-6));
     });
+
+    test('guards against NaN, Infinity, missing waterLiters, and symbol casing',
+        () {
+      expect(
+        NutrientCalculator.resolveMassGrams(amount: double.nan, unit: 'g'),
+        0.0,
+      );
+      expect(
+        NutrientCalculator.resolveMassGrams(amount: double.infinity, unit: 'kg'),
+        0.0,
+      );
+      expect(
+        NutrientCalculator.resolveMassGrams(amount: 1000, unit: 'ratio'),
+        0.0,
+      );
+      expect(
+        NutrientCalculator.resolveMassGrams(
+          amount: 50,
+          unit: 'ppm',
+          waterLiters: 0,
+        ),
+        0.0,
+      );
+      final a = NutrientCalculator.calculateMicro(
+        massGrams: 10,
+        elementPercents: {'ca': 10},
+      );
+      final b = NutrientCalculator.calculateMicro(
+        massGrams: 10,
+        elementPercents: {'Ca': 20},
+      );
+      final merged = a + b;
+      expect(merged.microElementsG.length, 1);
+      expect(merged.microElementsG['Ca'], closeTo(3.0, 1e-6));
+    });
   });
 }

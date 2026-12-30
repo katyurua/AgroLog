@@ -109,9 +109,18 @@ class MicroFertilizer implements SyncEntity {
 
   factory MicroFertilizer.fromDbMap(Map<String, dynamic> map) {
     final raw = map['elements_json'] as String? ?? '{}';
-    final decoded = (jsonDecode(raw) as Map<String, dynamic>).map(
-      (k, v) => MapEntry(k, (v as num).toDouble()),
-    );
+    final decoded = <String, double>{};
+    try {
+      final rawObj = jsonDecode(raw);
+      if (rawObj is Map) {
+        for (final entry in rawObj.entries) {
+          final v = entry.value;
+          if (v is num && v.isFinite) {
+            decoded[entry.key.toString()] = v.toDouble();
+          }
+        }
+      }
+    } catch (_) {}
     return MicroFertilizer(
       id: map['id'] as String,
       name: map['name'] as String,

@@ -86,7 +86,15 @@ class LocalWebDavServer {
             headers: {'WWW-Authenticate': 'Basic realm="AgroLog WebDAV"'},
           );
         }
-        final decoded = utf8.decode(base64Decode(authHeader.substring(6)));
+        String decoded;
+        try {
+          decoded = utf8.decode(base64Decode(authHeader.substring(6).trim()));
+        } catch (_) {
+          return Response(
+            401,
+            headers: {'WWW-Authenticate': 'Basic realm="AgroLog WebDAV"'},
+          );
+        }
         final sep = decoded.indexOf(':');
         final user = sep >= 0 ? decoded.substring(0, sep) : decoded;
         final pass = sep >= 0 ? decoded.substring(sep + 1) : '';
@@ -102,7 +110,12 @@ class LocalWebDavServer {
   }
 
   String? _resolveSafePath(String urlPath) {
-    final decoded = Uri.decodeComponent(urlPath);
+    String decoded;
+    try {
+      decoded = Uri.decodeComponent(urlPath);
+    } catch (_) {
+      return null;
+    }
     final segments = decoded.split('/').where((s) => s.isNotEmpty).toList();
     final target = p.normalize(p.joinAll([_rootDir!, ...segments]));
     if (target != _rootDir && !p.isWithin(_rootDir!, target)) {
@@ -213,9 +226,18 @@ class LocalWebDavServer {
       case 'MOVE':
         final destHeader = request.headers['destination'];
         if (destHeader == null) return Response(400);
-        final destUri = Uri.parse(destHeader);
+        Uri destUri;
+        try {
+          destUri = Uri.parse(destHeader);
+        } catch (_) {
+          return Response(400, body: 'Invalid Destination header');
+        }
         final destPath = _resolveSafePath(destUri.path);
         if (destPath == null) return Response.forbidden('Invalid destination');
+        final destParent = Directory(p.dirname(destPath));
+        if (!await destParent.exists()) {
+          return Response(409, body: 'Destination parent does not exist');
+        }
         final file = File(targetPath);
         if (await file.exists()) {
           await file.rename(destPath);

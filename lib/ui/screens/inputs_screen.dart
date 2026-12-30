@@ -922,14 +922,14 @@ class _InputsScreenState extends State<InputsScreen>
               dilutionRatio: val,
             );
             resultText =
-                '需药/肥量: ${res.productMlOrG.toStringAsFixed(2)} ml (或 g)\n等效浓度: ${res.approxPpm.toStringAsFixed(1)} ppm';
+                '需药/肥量: ${res.productMlOrG.toStringAsFixed(2)} ml (或按比重折算 g)\n等效浓度: ${res.approxPpm.toStringAsFixed(1)} ppm';
           } else {
             final res = NutrientCalculator.fromTargetPpm(
               waterLiters: water,
               targetPpm: val,
             );
             resultText =
-                '需药/肥量: ${res.productGrams.toStringAsFixed(3)} g (或 ml)\n等效倍率: 1:${res.equivalentRatio.toStringAsFixed(0)} 倍';
+                '需药/肥量: ${res.productGrams.toStringAsFixed(3)} g (或按比重折算 ml)\n等效倍率: 1:${res.equivalentRatio.toStringAsFixed(0)} 倍';
           }
 
           return AlertDialog(

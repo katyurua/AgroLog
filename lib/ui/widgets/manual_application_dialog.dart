@@ -243,7 +243,19 @@ class _ManualApplicationDialogState extends State<ManualApplicationDialog> {
               : () async {
                   final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0;
                   final water = double.tryParse(_waterCtrl.text.trim());
-                  if (amount <= 0) return;
+                  if (!amount.isFinite || amount <= 0) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('请输入有效的正数用量')),
+                    );
+                    return;
+                  }
+                  if (needsWater &&
+                      (water == null || !water.isFinite || water <= 0)) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('按倍率或 ppm 记录时，请输入大于 0 的兑水量')),
+                    );
+                    return;
+                  }
                   await provider.recordApplication(
                     plantId: _plantId!,
                     inputType: _inputType,

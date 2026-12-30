@@ -83,9 +83,13 @@ class PhotoLog implements SyncEntity {
 
   factory PhotoLog.fromDbMap(Map<String, dynamic> map) {
     final rawTags = map['tags_json'] as String? ?? '[]';
-    final decodedTags = (jsonDecode(rawTags) as List<dynamic>)
-        .map((e) => e.toString())
-        .toList();
+    final decodedTags = <String>[];
+    try {
+      final rawObj = jsonDecode(rawTags);
+      if (rawObj is List) {
+        decodedTags.addAll(rawObj.map((e) => e.toString()));
+      }
+    } catch (_) {}
     return PhotoLog(
       id: map['id'] as String,
       plantId: map['plant_id'] as String?,

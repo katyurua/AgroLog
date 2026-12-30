@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import '../../core/utils/app_logger.dart';
 import '../../data/db/database_helper.dart';
 import '../../data/models/photo_log.dart';
 import '../../data/repositories/agro_repository.dart';
@@ -82,48 +84,50 @@ class WebDavSyncEngine {
         final state = syncStateMap[id];
         final localEntity = localMap[id];
 
+        final stateRemoteUpdatedAt = (state?['remote_updated_at'] as int?) ?? 0;
         final remoteChanged = state == null ||
-            (remoteInfo.etag.isNotEmpty &&
-                remoteInfo.etag != state['remote_etag']);
+            (remoteInfo.etag.isNotEmpty
+                ? remoteInfo.etag != state['remote_etag']
+                : (remoteInfo.lastModified == null ||
+                    remoteInfo.lastModified!.toUtc().millisecondsSinceEpoch >
+                        stateRemoteUpdatedAt));
         final localChanged = localEntity != null &&
             (state == null ||
                 localEntity.updatedAt > (state['local_updated_at'] as int));
 
         if (localEntity == null) {
           // New on remote -> download
-          final text = await _client.getText('items/$id.json');
-          final json = jsonDecode(text) as Map<String, dynamic>;
-          await _repo.upsertFromSyncJson(json);
-          final remoteUpdatedAt = (json['updated_at'] as int?) ?? 0;
-          await _repo.upsertSyncState(
-            itemId: id,
-            itemType: (json['type_'] as String?) ?? 'unknown',
-            remoteEtag: remoteInfo.etag,
-            remoteUpdatedAt: remoteUpdatedAt,
-            localUpdatedAt: remoteUpdatedAt,
-          );
-          downloadedItems++;
+          try {
+            final text = await _client.getText('items/$id.json');
+            final decoded = jsonDecode(text);
+            if (decoded is! Map<String, dynamic>) {
+              AppLogger.instance.warn('WebDAVSync', '跳过损坏的远端记录: $id');
+              continue;
+            }
+            await _repo.upsertFromSyncJson(decoded);
+            final remoteUpdatedAt = (decoded['updated_at'] as int?) ?? 0;
+            await _repo.upsertSyncState(
+              itemId: id,
+              itemType: (decoded['type_'] as String?) ?? 'unknown',
+              remoteEtag: remoteInfo.etag,
+              remoteUpdatedAt: remoteUpdatedAt,
+              localUpdatedAt: remoteUpdatedAt,
+            );
+            downloadedItems++;
+          } catch (e) {
+            AppLogger.instance.warn('WebDAVSync', '下载解析远端记录失败 ($id): $e');
+          }
         } else if (remoteChanged && !localChanged) {
           // Updated on remote only -> download
-          final text = await _client.getText('items/$id.json');
-          final json = jsonDecode(text) as Map<String, dynamic>;
-          await _repo.upsertFromSyncJson(json);
-          final remoteUpdatedAt = (json['updated_at'] as int?) ?? 0;
-          await _repo.upsertSyncState(
-            itemId: id,
-            itemType: localEntity.syncType,
-            remoteEtag: remoteInfo.etag,
-            remoteUpdatedAt: remoteUpdatedAt,
-            localUpdatedAt: remoteUpdatedAt,
-          );
-          downloadedItems++;
-        } else if (remoteChanged && localChanged) {
-          // Conflict -> Last-Write-Wins by updated_at
-          final text = await _client.getText('items/$id.json');
-          final json = jsonDecode(text) as Map<String, dynamic>;
-          final remoteUpdatedAt = (json['updated_at'] as int?) ?? 0;
-          if (remoteUpdatedAt > localEntity.updatedAt) {
-            await _repo.upsertFromSyncJson(json);
+          try {
+            final text = await _client.getText('items/$id.json');
+            final decoded = jsonDecode(text);
+            if (decoded is! Map<String, dynamic>) {
+              AppLogger.instance.warn('WebDAVSync', '跳过损坏的远端记录: $id');
+              continue;
+            }
+            await _repo.upsertFromSyncJson(decoded);
+            final remoteUpdatedAt = (decoded['updated_at'] as int?) ?? 0;
             await _repo.upsertSyncState(
               itemId: id,
               itemType: localEntity.syncType,
@@ -132,21 +136,60 @@ class WebDavSyncEngine {
               localUpdatedAt: remoteUpdatedAt,
             );
             downloadedItems++;
-          } else {
-            final newEtag = await _client.putText(
-              'items/$id.json',
-              jsonEncode(localEntity.toJson()),
-            );
-            await _repo.upsertSyncState(
-              itemId: id,
-              itemType: localEntity.syncType,
-              remoteEtag: newEtag,
-              remoteUpdatedAt: localEntity.updatedAt,
-              localUpdatedAt: localEntity.updatedAt,
-            );
-            uploadedItems++;
+          } catch (e) {
+            AppLogger.instance.warn('WebDAVSync', '更新远端记录失败 ($id): $e');
           }
-          conflictsResolved++;
+        } else if (remoteChanged && localChanged) {
+          // Conflict -> Last-Write-Wins by updated_at
+          try {
+            final text = await _client.getText('items/$id.json');
+            final decoded = jsonDecode(text);
+            if (decoded is! Map<String, dynamic>) {
+              AppLogger.instance.warn('WebDAVSync', '远端冲突记录损坏，保留本地版本: $id');
+              final newEtag = await _client.putText(
+                'items/$id.json',
+                jsonEncode(localEntity.toJson()),
+              );
+              await _repo.upsertSyncState(
+                itemId: id,
+                itemType: localEntity.syncType,
+                remoteEtag: newEtag,
+                remoteUpdatedAt: localEntity.updatedAt,
+                localUpdatedAt: localEntity.updatedAt,
+              );
+              uploadedItems++;
+              conflictsResolved++;
+              continue;
+            }
+            final remoteUpdatedAt = (decoded['updated_at'] as int?) ?? 0;
+            if (remoteUpdatedAt > localEntity.updatedAt) {
+              await _repo.upsertFromSyncJson(decoded);
+              await _repo.upsertSyncState(
+                itemId: id,
+                itemType: localEntity.syncType,
+                remoteEtag: remoteInfo.etag,
+                remoteUpdatedAt: remoteUpdatedAt,
+                localUpdatedAt: remoteUpdatedAt,
+              );
+              downloadedItems++;
+            } else {
+              final newEtag = await _client.putText(
+                'items/$id.json',
+                jsonEncode(localEntity.toJson()),
+              );
+              await _repo.upsertSyncState(
+                itemId: id,
+                itemType: localEntity.syncType,
+                remoteEtag: newEtag,
+                remoteUpdatedAt: localEntity.updatedAt,
+                localUpdatedAt: localEntity.updatedAt,
+              );
+              uploadedItems++;
+            }
+            conflictsResolved++;
+          } catch (e) {
+            AppLogger.instance.warn('WebDAVSync', '冲突处理失败 ($id): $e');
+          }
         } else if (!remoteChanged && localChanged) {
           // Updated locally only -> upload
           final newEtag = await _client.putText(
@@ -193,17 +236,34 @@ class WebDavSyncEngine {
 
       final allPhotos = await _repo.getPhotoLogs();
       for (final PhotoLog photo in allPhotos) {
-        final localFile = File(p.join(imagesDir, photo.imageFilename));
+        final safeFilename = p.basename(photo.imageFilename);
+        if (safeFilename.isEmpty || safeFilename != photo.imageFilename) {
+          AppLogger.instance.warn(
+            'WebDAVSync',
+            '跳过非法图片文件名: ${photo.imageFilename}',
+          );
+          continue;
+        }
+        final localFile = File(p.join(imagesDir, safeFilename));
         final hasLocal = await localFile.exists();
-        final hasRemote = remoteResNames.contains(photo.imageFilename);
+        final hasRemote = remoteResNames.contains(safeFilename);
 
         if (hasLocal && !hasRemote) {
           final bytes = await localFile.readAsBytes();
-          await _client.putBytes('resources/${photo.imageFilename}', bytes);
+          await _client.putBytes('resources/$safeFilename', bytes);
           uploadedResources++;
         } else if (!hasLocal && hasRemote) {
-          final bytes =
-              await _client.getBytes('resources/${photo.imageFilename}');
+          final bytes = await _client.getBytes('resources/$safeFilename');
+          if (photo.imageHash.isNotEmpty) {
+            final digest = sha256.convert(bytes).toString();
+            if (digest != photo.imageHash) {
+              AppLogger.instance.warn(
+                'WebDAVSync',
+                '图片 SHA-256 校验失败，已跳过写入: $safeFilename',
+              );
+              continue;
+            }
+          }
           await localFile.writeAsBytes(bytes, flush: true);
           downloadedResources++;
         }

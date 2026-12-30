@@ -11,6 +11,7 @@ class DatabaseHelper {
   DatabaseHelper._();
 
   Database? _db;
+  Future<Database>? _initFuture;
   String? _appDataDir;
 
   Future<String> getAppDataDir() async {
@@ -76,8 +77,14 @@ class DatabaseHelper {
 
   Future<Database> get database async {
     if (_db != null) return _db!;
-    _db = await _initDatabase();
-    return _db!;
+    _initFuture ??= _initDatabase().then((db) {
+      _db = db;
+      return db;
+    }).catchError((Object e) {
+      _initFuture = null;
+      throw e;
+    });
+    return _initFuture!;
   }
 
   Future<Database> _initDatabase() async {
@@ -95,6 +102,11 @@ class DatabaseHelper {
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = OFF');
+        try {
+          await db.execute('PRAGMA journal_mode = WAL');
+        } catch (e) {
+          AppLogger.instance.warn('Database', '启用 WAL 模式失败: $e');
+        }
       },
     );
   }
@@ -112,7 +124,7 @@ class DatabaseHelper {
     }
     if (oldVersion < 3) {
       await db.execute("ALTER TABLE care_plans ADD COLUMN plant_ids_json TEXT NOT NULL DEFAULT '[]'");
-      await db.execute("UPDATE care_plans SET plant_ids_json = '[\"' || plant_id || '\"]' WHERE plant_id != '' AND plant_ids_json = '[]'");
+      await db.execute("UPDATE care_plans SET plant_ids_json = '[\"' || replace(replace(plant_id, '\\', '\\\\'), '\"', '\\\"') || '\"]' WHERE plant_id != '' AND plant_ids_json = '[]'");
     }
     if (oldVersion < 4) {
       await db.execute("ALTER TABLE micro_fertilizers ADD COLUMN n_percent REAL NOT NULL DEFAULT 0.0");

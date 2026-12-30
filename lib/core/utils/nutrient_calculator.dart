@@ -28,10 +28,22 @@ class NutrientSummary {
   double get microElementsTotalG =>
       microElementsG.values.fold(0.0, (a, b) => a + b);
 
+  static String normalizeElementSymbol(String raw) {
+    final trimmed = raw.trim();
+    return NutrientConstants.findBySymbol(trimmed)?.symbol ?? trimmed;
+  }
+
   NutrientSummary operator +(NutrientSummary other) {
-    final mergedMicro = Map<String, double>.from(microElementsG);
+    final mergedMicro = <String, double>{};
+    for (final entry in microElementsG.entries) {
+      if (!entry.value.isFinite) continue;
+      final key = normalizeElementSymbol(entry.key);
+      mergedMicro[key] = (mergedMicro[key] ?? 0) + entry.value;
+    }
     for (final entry in other.microElementsG.entries) {
-      mergedMicro[entry.key] = (mergedMicro[entry.key] ?? 0) + entry.value;
+      if (!entry.value.isFinite) continue;
+      final key = normalizeElementSymbol(entry.key);
+      mergedMicro[key] = (mergedMicro[key] ?? 0) + entry.value;
     }
     return NutrientSummary(
       totalFertilizerG: totalFertilizerG + other.totalFertilizerG,
@@ -50,14 +62,22 @@ class NutrientSummary {
 class NutrientCalculator {
   NutrientCalculator._();
 
+  static bool _isValidPositive(double v) => v.isFinite && v > 0;
+
+  static double _clampPercent(double v) {
+    if (!v.isFinite) return 0.0;
+    return v.clamp(0.0, 100.0);
+  }
+
   static double resolveMassGrams({
     required double amount,
     required String unit,
     double densityGPerMl = 1.0,
     double? waterLiters,
   }) {
-    if (amount <= 0) return 0.0;
-    final safeDensity = densityGPerMl > 0 ? densityGPerMl : 1.0;
+    if (!_isValidPositive(amount)) return 0.0;
+    final safeDensity =
+        _isValidPositive(densityGPerMl) ? densityGPerMl : 1.0;
     switch (unit.toLowerCase()) {
       case 'g':
         return amount;
@@ -72,12 +92,16 @@ class NutrientCalculator {
       case 'ratio':
       case '倍':
       case 'dilution':
-        final liters = (waterLiters ?? 0) > 0 ? waterLiters! : 1.0;
-        final mlOrG = (liters * 1000.0) / amount;
+        if (waterLiters == null || !_isValidPositive(waterLiters)) {
+          return 0.0;
+        }
+        final mlOrG = (waterLiters * 1000.0) / amount;
         return mlOrG * safeDensity;
       case 'ppm':
-        final liters = (waterLiters ?? 0) > 0 ? waterLiters! : 1.0;
-        return (amount * liters) / 1000.0;
+        if (waterLiters == null || !_isValidPositive(waterLiters)) {
+          return 0.0;
+        }
+        return (amount * waterLiters) / 1000.0;
       default:
         return amount;
     }
@@ -90,17 +114,19 @@ class NutrientCalculator {
     required double k2oPercent,
     Map<String, double> extraMicroPercent = const {},
   }) {
-    if (massGrams <= 0) return const NutrientSummary();
-    final nG = massGrams * (nPercent.clamp(0.0, 100.0) / 100.0);
-    final p2o5G = massGrams * (p2o5Percent.clamp(0.0, 100.0) / 100.0);
-    final k2oG = massGrams * (k2oPercent.clamp(0.0, 100.0) / 100.0);
+    if (!_isValidPositive(massGrams)) return const NutrientSummary();
+    final nG = massGrams * (_clampPercent(nPercent) / 100.0);
+    final p2o5G = massGrams * (_clampPercent(p2o5Percent) / 100.0);
+    final k2oG = massGrams * (_clampPercent(k2oPercent) / 100.0);
     final pElemG = p2o5G * NutrientConstants.p2o5ToP;
     final kElemG = k2oG * NutrientConstants.k2oToK;
 
     final microG = <String, double>{};
     for (final entry in extraMicroPercent.entries) {
-      if (entry.value > 0) {
-        microG[entry.key] = massGrams * (entry.value.clamp(0.0, 100.0) / 100.0);
+      if (_isValidPositive(entry.value)) {
+        final key = NutrientSummary.normalizeElementSymbol(entry.key);
+        final val = massGrams * (_clampPercent(entry.value) / 100.0);
+        microG[key] = (microG[key] ?? 0.0) + val;
       }
     }
 
@@ -124,14 +150,16 @@ class NutrientCalculator {
     double p2o5Percent = 0.0,
     double k2oPercent = 0.0,
   }) {
-    if (massGrams <= 0) return const NutrientSummary();
-    final nG = massGrams * (nPercent.clamp(0.0, 100.0) / 100.0);
-    final p2o5G = massGrams * (p2o5Percent.clamp(0.0, 100.0) / 100.0);
-    final k2oG = massGrams * (k2oPercent.clamp(0.0, 100.0) / 100.0);
+    if (!_isValidPositive(massGrams)) return const NutrientSummary();
+    final nG = massGrams * (_clampPercent(nPercent) / 100.0);
+    final p2o5G = massGrams * (_clampPercent(p2o5Percent) / 100.0);
+    final k2oG = massGrams * (_clampPercent(k2oPercent) / 100.0);
     final microG = <String, double>{};
     for (final entry in elementPercents.entries) {
-      if (entry.value > 0) {
-        microG[entry.key] = massGrams * (entry.value.clamp(0.0, 100.0) / 100.0);
+      if (_isValidPositive(entry.value)) {
+        final key = NutrientSummary.normalizeElementSymbol(entry.key);
+        final val = massGrams * (_clampPercent(entry.value) / 100.0);
+        microG[key] = (microG[key] ?? 0.0) + val;
       }
     }
     return NutrientSummary(
@@ -151,7 +179,7 @@ class NutrientCalculator {
     required double waterLiters,
     required double dilutionRatio,
   }) {
-    if (waterLiters <= 0 || dilutionRatio <= 0) {
+    if (!_isValidPositive(waterLiters) || !_isValidPositive(dilutionRatio)) {
       return (productMlOrG: 0.0, approxPpm: 0.0);
     }
     final productMlOrG = (waterLiters * 1000.0) / dilutionRatio;
@@ -163,7 +191,7 @@ class NutrientCalculator {
     required double waterLiters,
     required double targetPpm,
   }) {
-    if (waterLiters <= 0 || targetPpm <= 0) {
+    if (!_isValidPositive(waterLiters) || !_isValidPositive(targetPpm)) {
       return (productGrams: 0.0, equivalentRatio: 0.0);
     }
     final productGrams = (targetPpm * waterLiters) / 1000.0;

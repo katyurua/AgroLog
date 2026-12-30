@@ -76,11 +76,13 @@ class AgroRepository {
 
   // ---------------- Macro Fertilizers ----------------
 
-  Future<List<MacroFertilizer>> getMacroFertilizers() async {
+  Future<List<MacroFertilizer>> getMacroFertilizers({
+    bool includeDeleted = false,
+  }) async {
     final db = await _db;
     final rows = await db.query(
       'macro_fertilizers',
-      where: 'deleted_at IS NULL',
+      where: includeDeleted ? null : 'deleted_at IS NULL',
       orderBy: 'updated_at DESC',
     );
     return rows.map(MacroFertilizer.fromDbMap).toList();
@@ -98,11 +100,13 @@ class AgroRepository {
 
   // ---------------- Micro Fertilizers ----------------
 
-  Future<List<MicroFertilizer>> getMicroFertilizers() async {
+  Future<List<MicroFertilizer>> getMicroFertilizers({
+    bool includeDeleted = false,
+  }) async {
     final db = await _db;
     final rows = await db.query(
       'micro_fertilizers',
-      where: 'deleted_at IS NULL',
+      where: includeDeleted ? null : 'deleted_at IS NULL',
       orderBy: 'updated_at DESC',
     );
     return rows.map(MicroFertilizer.fromDbMap).toList();
@@ -380,8 +384,12 @@ class AgroRepository {
       startMs: startMs,
       endMs: endMs,
     );
-    final macros = {for (final m in await getMacroFertilizers()) m.id: m};
-    final micros = {for (final m in await getMicroFertilizers()) m.id: m};
+    final macros = {
+      for (final m in await getMacroFertilizers(includeDeleted: true)) m.id: m
+    };
+    final micros = {
+      for (final m in await getMicroFertilizers(includeDeleted: true)) m.id: m
+    };
     return _summarizeLogs(logs, macros, micros);
   }
 
@@ -401,8 +409,12 @@ class AgroRepository {
       startMs: startMs,
       endMs: endMs,
     );
-    final macros = {for (final m in await getMacroFertilizers()) m.id: m};
-    final micros = {for (final m in await getMicroFertilizers()) m.id: m};
+    final macros = {
+      for (final m in await getMacroFertilizers(includeDeleted: true)) m.id: m
+    };
+    final micros = {
+      for (final m in await getMicroFertilizers(includeDeleted: true)) m.id: m
+    };
 
     final grouped = <String, List<ApplicationLog>>{};
     var cursor = DateTime(startDate.year, startDate.month, 1);
@@ -422,7 +434,7 @@ class AgroRepository {
 
     final keys = grouped.keys.toList()..sort();
     return keys.map((key) {
-      final monthNum = int.parse(key.split('-')[1]);
+      final monthNum = int.tryParse(key.split('-').last) ?? 1;
       return MonthlyNutrientPoint(
         monthKey: key,
         label: '$monthNum月',
@@ -439,8 +451,12 @@ class AgroRepository {
     final plants = await getPlants();
     final plantNames = {for (final p in plants) p.id: p.name};
     final logs = await getApplicationLogs(startMs: startMs, endMs: endMs);
-    final macros = {for (final m in await getMacroFertilizers()) m.id: m};
-    final micros = {for (final m in await getMicroFertilizers()) m.id: m};
+    final macros = {
+      for (final m in await getMacroFertilizers(includeDeleted: true)) m.id: m
+    };
+    final micros = {
+      for (final m in await getMicroFertilizers(includeDeleted: true)) m.id: m
+    };
 
     final byPlant = <String, List<ApplicationLog>>{};
     for (final log in logs) {

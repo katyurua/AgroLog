@@ -44,17 +44,18 @@ class ImageService {
     final filename = '${_uuid.v4()}.webp';
     final targetPath = p.join(imagesDir, filename);
     final safeQuality = quality.clamp(10, 100);
+    final safeMaxDim = maxDimension.clamp(64, 8192);
 
     AppLogger.instance.info(
       'ImageService',
-      '开始处理图片: $sourcePath -> maxDim=$maxDimension, quality=$safeQuality',
+      '开始处理图片: $sourcePath -> maxDim=$safeMaxDim, quality=$safeQuality',
     );
 
     if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
       final compressedBytes = await FlutterImageCompress.compressWithFile(
         sourcePath,
-        minWidth: maxDimension,
-        minHeight: maxDimension,
+        minWidth: safeMaxDim,
+        minHeight: safeMaxDim,
         quality: safeQuality,
         format: CompressFormat.webp,
         keepExif: false,
@@ -94,7 +95,7 @@ class ImageService {
         throw StateError('无法解码图像文件: $sourcePath');
       }
       final oriented = img.bakeOrientation(decoded);
-      final resized = _downscaleIfNeeded(oriented, maxDimension);
+      final resized = _downscaleIfNeeded(oriented, safeMaxDim);
       final webpBytes = img.encodeWebP(
         resized,
         lossless: false,
