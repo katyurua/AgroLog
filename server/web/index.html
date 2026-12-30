@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgroLog · 农事施肥与植保管理</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>AgroLog</span>
+      </div>
+      <nav id="nav">
+        <button data-tab="dashboard" class="active">总览</button>
+        <button data-tab="care_plans">打卡方案</button>
+        <button data-tab="plants">植物管理</button>
+        <button data-tab="inputs">肥药库</button>
+        <button data-tab="logs">施用 / 混配</button>
+        <button data-tab="photos">图像日志</button>
+        <button data-tab="harvests">采收记录</button>
+        <button data-tab="analytics">统计分析</button>
+        <button data-tab="recycle">回收站</button>
+        <button data-tab="settings">同步 / 备份</button>
+      </nav>
+      <div class="sidebar-footer">
+        <button id="themeToggle" class="btn-ghost">切换深浅主题</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h1 id="pageTitle">总览</h1>
+        <div class="topbar-actions" id="topbarActions"></div>
+      </header>
+      <section id="content" class="content">
+        <div class="loading">正在加载数据...</div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal" id="modalBox">
+      <div class="modal-header">
+        <h2 id="modalTitle"></h2>
+        <button id="modalClose" class="btn-icon">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>

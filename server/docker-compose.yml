@@ -1,0 +1,16 @@
+services:
+  agrolog-server:
+    build: .
+    container_name: agrolog-server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - TZ=Asia/Shanghai
+      - AGROLOG_ADDR=:8080
+      - AGROLOG_DATA=/data
+      # 建议启用 Basic Auth
+      # - AGROLOG_USER=admin
+      # - AGROLOG_PASS=change_me
+    volumes:
+      - ./agro_log_data:/data
