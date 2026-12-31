@@ -12,99 +12,166 @@ class AnalyticsScreen extends StatefulWidget {
   State<AnalyticsScreen> createState() => _AnalyticsScreenState();
 }
 
-class _AnalyticsScreenState extends State<AnalyticsScreen>
-    with TickerProviderStateMixin {
-  TabController? _tabCtrl;
-  List<String> _plantIdsSnapshot = [];
+class _AnalyticsScreenState extends State<AnalyticsScreen> {
   int _rawPage = 0;
 
-  @override
-  void dispose() {
-    _tabCtrl?.dispose();
-    super.dispose();
-  }
-
-  void _syncTabController(AgroProvider provider) {
-    final currentIds = provider.plants.map((p) => p.id).toList();
-    final totalTabs = 2 + currentIds.length;
-    if (_tabCtrl == null ||
-        _tabCtrl!.length != totalTabs ||
-        !_listEquals(_plantIdsSnapshot, currentIds)) {
-      _plantIdsSnapshot = currentIds;
-      _tabCtrl?.dispose();
-
-      int initialIndex = 0;
-      final key = provider.analyticsTabKey;
-      if (key == '__ledger__') {
-        initialIndex = 0;
-      } else if (key.isEmpty) {
-        initialIndex = 1;
-      } else {
-        final foundIdx = currentIds.indexOf(key);
-        initialIndex = foundIdx >= 0 ? 2 + foundIdx : 1;
-      }
-
-      _tabCtrl = TabController(
-        length: totalTabs,
-        vsync: this,
-        initialIndex: initialIndex.clamp(0, totalTabs - 1),
-      );
-      _tabCtrl!.addListener(() {
-        if (!_tabCtrl!.indexIsChanging) {
-          final idx = _tabCtrl!.index;
-          if (idx == 0) {
-            provider.setAnalyticsTabKey('__ledger__');
-          } else if (idx == 1) {
-            provider.setAnalyticsTabKey('');
-          } else {
-            final pIdx = idx - 2;
-            if (pIdx >= 0 && pIdx < _plantIdsSnapshot.length) {
-              provider.setAnalyticsTabKey(_plantIdsSnapshot[pIdx]);
-            }
-          }
-        }
-      });
-    }
-  }
-
-  bool _listEquals(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (int i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
+  void _showPlantPickerSheet(BuildContext context, AgroProvider provider) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) {
+        final selectedId = provider.selectedAnalyticsPlantId;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.65,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Text(
+                    '选择统计对象',
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                const Divider(height: 1),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.grass_outlined),
+                        title: const Text('全部植物'),
+                        trailing: selectedId == null
+                            ? const Icon(Icons.check_circle)
+                            : null,
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          provider.setAnalyticsTabKey('');
+                        },
+                      ),
+                      ...provider.plants.map((p) {
+                        final isSelected = selectedId == p.id;
+                        return ListTile(
+                          leading: const Icon(Icons.eco_outlined),
+                          title: Text(p.name),
+                          subtitle: p.location.isNotEmpty
+                              ? Text(p.location)
+                              : null,
+                          trailing: isSelected
+                              ? const Icon(Icons.check_circle)
+                              : null,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            provider.setAnalyticsTabKey(p.id);
+                          },
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AgroProvider>();
-    _syncTabController(provider);
-
-    final plants = provider.plants;
     final dateFmt = DateFormat('yyyy-MM-dd');
+    final isLedger = provider.analyticsTabKey == '__ledger__';
+
+    String currentPlantLabel = '全部植物';
+    if (provider.selectedAnalyticsPlantId != null) {
+      for (final p in provider.plants) {
+        if (p.id == provider.selectedAnalyticsPlantId) {
+          currentPlantLabel = p.name;
+          break;
+        }
+      }
+    }
 
     return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(44),
-        child: Material(
-          color: Theme.of(context).colorScheme.surface,
-          child: TabBar(
-            controller: _tabCtrl,
-            isScrollable: true,
-            tabs: [
-              const Tab(text: '流水账与年度'),
-              const Tab(text: '全部植物'),
-              ...plants.map((p) => Tab(text: p.name)),
-            ],
-          ),
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabCtrl,
+      body: Column(
         children: [
-          _buildLedgerAndAnnualTab(context, provider, dateFmt),
-          _buildPlantStatsTab(context, provider, dateFmt),
-          ...plants.map((_) => _buildPlantStatsTab(context, provider, dateFmt)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+            child: Column(
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: 'stats',
+                        icon: Icon(Icons.bar_chart_outlined, size: 18),
+                        label: Text('养分统计'),
+                      ),
+                      ButtonSegment(
+                        value: 'ledger',
+                        icon: Icon(Icons.receipt_long_outlined, size: 18),
+                        label: Text('流水账与年度'),
+                      ),
+                    ],
+                    selected: {isLedger ? 'ledger' : 'stats'},
+                    onSelectionChanged: (s) {
+                      if (s.first == 'ledger') {
+                        provider.setAnalyticsTabKey('__ledger__');
+                      } else {
+                        provider.setAnalyticsTabKey(
+                          provider.selectedAnalyticsPlantId ?? '',
+                        );
+                      }
+                    },
+                  ),
+                ),
+                if (!isLedger) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                        alignment: Alignment.centerLeft,
+                      ),
+                      onPressed: () => _showPlantPickerSheet(context, provider),
+                      icon: const Icon(Icons.eco_outlined, size: 18),
+                      label: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '当前对象：$currentPlantLabel',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const Icon(Icons.keyboard_arrow_down, size: 20),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: isLedger
+                ? _buildLedgerAndAnnualTab(context, provider, dateFmt)
+                : _buildPlantStatsTab(context, provider, dateFmt),
+          ),
         ],
       ),
     );
