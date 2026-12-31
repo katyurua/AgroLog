@@ -57,7 +57,7 @@ class DashboardScreen extends StatelessWidget {
           LayoutBuilder(
             builder: (context, constraints) {
               final cols = constraints.maxWidth >= 600 ? 3 : 2;
-              final spacing = 8.0;
+              const spacing = 8.0;
               final cardWidth =
                   (constraints.maxWidth - spacing * (cols - 1)) / cols;
               return Wrap(
