@@ -82,10 +82,10 @@ class _InputsScreenState extends State<InputsScreen>
                   ],
                 ),
               ),
-              TextButton.icon(
+              IconButton(
+                tooltip: '配比计算器',
                 onPressed: () => _showDilutionCalculator(context),
-                icon: const Icon(Icons.calculate_outlined, size: 18),
-                label: const Text('配比计算器'),
+                icon: const Icon(Icons.calculate_outlined),
               ),
               const SizedBox(width: 8),
             ],
@@ -304,9 +304,10 @@ class _InputsScreenState extends State<InputsScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(existing == null ? '新增大量元素肥料' : '编辑大量元素肥料'),
           content: SizedBox(
-            width: 420,
+            width: double.maxFinite,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -464,9 +465,10 @@ class _InputsScreenState extends State<InputsScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(existing == null ? '新增中微量元素肥料' : '编辑中微量元素肥料'),
           content: SizedBox(
-            width: 460,
+            width: double.maxFinite,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -517,7 +519,7 @@ class _InputsScreenState extends State<InputsScreen>
                         child: TextField(
                           controller: nCtrl,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(labelText: 'N %', isDense: true),
+                          decoration: const InputDecoration(labelText: 'N %'),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -525,7 +527,7 @@ class _InputsScreenState extends State<InputsScreen>
                         child: TextField(
                           controller: pCtrl,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(labelText: 'P₂O₅ %', isDense: true),
+                          decoration: const InputDecoration(labelText: 'P₂O₅ %'),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -533,7 +535,7 @@ class _InputsScreenState extends State<InputsScreen>
                         child: TextField(
                           controller: kCtrl,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(labelText: 'K₂O %', isDense: true),
+                          decoration: const InputDecoration(labelText: 'K₂O %'),
                         ),
                       ),
                     ],
@@ -655,9 +657,10 @@ class _InputsScreenState extends State<InputsScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(existing == null ? '新增生长调节剂' : '编辑生长调节剂'),
           content: SizedBox(
-            width: 400,
+            width: double.maxFinite,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -773,9 +776,10 @@ class _InputsScreenState extends State<InputsScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(existing == null ? '新增农药' : '编辑农药'),
           content: SizedBox(
-            width: 420,
+            width: double.maxFinite,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

@@ -84,12 +84,11 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    SizedBox(
-                      width: 150,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 120, maxWidth: 190),
                       child: DropdownButton<String?>(
                         value: safePlantId,
                         isExpanded: true,
-                        isDense: true,
                         hint: const Text('全部植物'),
                         items: [
                           const DropdownMenuItem<String?>(
@@ -521,9 +520,10 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('编辑图像日志'),
           content: SizedBox(
-            width: 440,
+            width: double.maxFinite,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -648,9 +648,10 @@ class _PhotoLogsScreenState extends State<PhotoLogsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('添加图像日志 (自动转 WebP)'),
           content: SizedBox(
-            width: 440,
+            width: double.maxFinite,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

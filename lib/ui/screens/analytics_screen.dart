@@ -225,7 +225,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       const SizedBox(width: 8),
                       DropdownButton<int>(
                         value: pageSize,
-                        isDense: true,
                         items: const [
                           DropdownMenuItem(value: 10, child: Text('每页 10 条')),
                           DropdownMenuItem(value: 25, child: Text('每页 25 条')),
@@ -403,31 +402,43 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           _buildDateRangeCard(context, provider, dateFmt, showModeToggle: true),
           const SizedBox(height: 10),
           if (mode == 'macro') ...[
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                MetricCard(
-                  title: '大量元素肥总量',
-                  value: '${summary.macroFertilizerG.toStringAsFixed(1)} g',
-                  dotColor: cs.primary,
-                ),
-                MetricCard(
-                  title: '纯氮 (N)',
-                  value: '${summary.nG.toStringAsFixed(2)} g',
-                  dotColor: AnalyticsColors.nColor,
-                ),
-                MetricCard(
-                  title: '五氧化二磷 (P₂O₅)',
-                  value: '${summary.p2o5G.toStringAsFixed(2)} g',
-                  dotColor: AnalyticsColors.pColor,
-                ),
-                MetricCard(
-                  title: '氧化钾 (K₂O)',
-                  value: '${summary.k2oG.toStringAsFixed(2)} g',
-                  dotColor: AnalyticsColors.kColor,
-                ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cols = constraints.maxWidth >= 600 ? 4 : 2;
+                const spacing = 8.0;
+                final cardWidth =
+                    (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    MetricCard(
+                      width: cardWidth,
+                      title: '大量元素肥总量',
+                      value: '${summary.macroFertilizerG.toStringAsFixed(1)} g',
+                      dotColor: cs.primary,
+                    ),
+                    MetricCard(
+                      width: cardWidth,
+                      title: '纯氮 (N)',
+                      value: '${summary.nG.toStringAsFixed(2)} g',
+                      dotColor: AnalyticsColors.nColor,
+                    ),
+                    MetricCard(
+                      width: cardWidth,
+                      title: '五氧化二磷 (P₂O₅)',
+                      value: '${summary.p2o5G.toStringAsFixed(2)} g',
+                      dotColor: AnalyticsColors.pColor,
+                    ),
+                    MetricCard(
+                      width: cardWidth,
+                      title: '氧化钾 (K₂O)',
+                      value: '${summary.k2oG.toStringAsFixed(2)} g',
+                      dotColor: AnalyticsColors.kColor,
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 10),
             LayoutBuilder(
@@ -458,26 +469,37 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               isMicro: false,
             ),
           ] else ...[
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                MetricCard(
-                  title: '中微量元素肥总量',
-                  value: '${summary.microFertilizerG.toStringAsFixed(2)} g',
-                  dotColor: AnalyticsColors.microColor,
-                ),
-                MetricCard(
-                  title: '有效元素合计',
-                  value: '${summary.microElementsTotalG.toStringAsFixed(3)} g',
-                  dotColor: cs.primary,
-                ),
-                MetricCard(
-                  title: '涉及元素种类',
-                  value: '${microEntries.length} 种',
-                  dotColor: AnalyticsColors.kColor,
-                ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cols = constraints.maxWidth >= 600 ? 3 : 2;
+                const spacing = 8.0;
+                final cardWidth =
+                    (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    MetricCard(
+                      width: cardWidth,
+                      title: '中微量元素肥总量',
+                      value: '${summary.microFertilizerG.toStringAsFixed(2)} g',
+                      dotColor: AnalyticsColors.microColor,
+                    ),
+                    MetricCard(
+                      width: cardWidth,
+                      title: '有效元素合计',
+                      value: '${summary.microElementsTotalG.toStringAsFixed(3)} g',
+                      dotColor: cs.primary,
+                    ),
+                    MetricCard(
+                      width: cardWidth,
+                      title: '涉及元素种类',
+                      value: '${microEntries.length} 种',
+                      dotColor: AnalyticsColors.kColor,
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 10),
             MicroElementsCard(entries: microEntries),

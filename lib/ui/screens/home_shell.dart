@@ -53,8 +53,8 @@ class _HomeShellState extends State<HomeShell> {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 48,
-        title: const Text('AgroLog 农艺与园艺记录', style: TextStyle(fontSize: 17)),
+        toolbarHeight: 56,
+        title: const Text('AgroLog 农艺与园艺记录', style: TextStyle(fontSize: 18)),
         actions: [
           if (provider.pendingImageTasks > 0)
             Padding(
@@ -132,20 +132,30 @@ class _HomeShellState extends State<HomeShell> {
       bottomNavigationBar: isWide
           ? null
           : NavigationBar(
-              height: 60,
+              height: 68,
               selectedIndex: _selectedIndex,
               onDestinationSelected: _navigateToTab,
               destinations: const [
                 NavigationDestination(
-                    icon: Icon(Icons.dashboard_outlined), label: '概览'),
+                    icon: Icon(Icons.dashboard_outlined),
+                    selectedIcon: Icon(Icons.dashboard),
+                    label: '概览'),
                 NavigationDestination(
-                    icon: Icon(Icons.event_repeat_outlined), label: '打卡'),
+                    icon: Icon(Icons.event_repeat_outlined),
+                    selectedIcon: Icon(Icons.event_repeat),
+                    label: '打卡'),
                 NavigationDestination(
-                    icon: Icon(Icons.inventory_2_outlined), label: '管理'),
+                    icon: Icon(Icons.inventory_2_outlined),
+                    selectedIcon: Icon(Icons.inventory_2),
+                    label: '管理'),
                 NavigationDestination(
-                    icon: Icon(Icons.bar_chart_outlined), label: '统计'),
+                    icon: Icon(Icons.bar_chart_outlined),
+                    selectedIcon: Icon(Icons.bar_chart),
+                    label: '统计'),
                 NavigationDestination(
-                    icon: Icon(Icons.photo_library_outlined), label: '图志'),
+                    icon: Icon(Icons.photo_library_outlined),
+                    selectedIcon: Icon(Icons.photo_library),
+                    label: '图志'),
                 NavigationDestination(
                     icon: Icon(Icons.settings_outlined),
                     selectedIcon: Icon(Icons.settings),

@@ -45,9 +45,10 @@ class _DilutionCalculatorDialogState extends State<DilutionCalculatorDialog> {
     }
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Text('稀释倍率 / PPM 配比计算器'),
       content: SizedBox(
-        width: 360,
+        width: double.maxFinite,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

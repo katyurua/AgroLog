@@ -144,9 +144,10 @@ class _TankMixDialogState extends State<TankMixDialog> {
     final dateFmt = DateFormat('yyyy-MM-dd');
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Text('混配批量记录 (Tank Mix)'),
       content: SizedBox(
-        width: 520,
+        width: double.maxFinite,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -185,7 +186,6 @@ class _TankMixDialogState extends State<TankMixDialog> {
                           const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
                         labelText: '共享兑水量 (L)',
-                        isDense: true,
                       ),
                     ),
                   ),
@@ -279,25 +279,22 @@ class _TankMixDialogState extends State<TankMixDialog> {
                             ],
                           ),
                           const SizedBox(height: 6),
+                          DropdownButtonFormField<String>(
+                            value: productItems
+                                    .any((item) => item.value == d.inputId)
+                                ? d.inputId
+                                : null,
+                            isExpanded: true,
+                            decoration:
+                                const InputDecoration(labelText: '产品'),
+                            items: productItems,
+                            onChanged: (v) => setState(() => d.inputId = v),
+                          ),
+                          const SizedBox(height: 8),
                           Row(
                             children: [
                               Expanded(
                                 flex: 2,
-                                child: DropdownButtonFormField<String>(
-                                  value: productItems.any(
-                                          (item) => item.value == d.inputId)
-                                      ? d.inputId
-                                      : null,
-                                  isDense: true,
-                                  decoration:
-                                      const InputDecoration(labelText: '产品'),
-                                  items: productItems,
-                                  onChanged: (v) =>
-                                      setState(() => d.inputId = v),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
                                 child: TextField(
                                   controller: d.amountCtrl,
                                   keyboardType:
@@ -305,16 +302,13 @@ class _TankMixDialogState extends State<TankMixDialog> {
                                           decimal: true),
                                   decoration: const InputDecoration(
                                     labelText: '用量',
-                                    isDense: true,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              SizedBox(
-                                width: 76,
+                              const SizedBox(width: 8),
+                              Expanded(
                                 child: DropdownButtonFormField<String>(
                                   value: d.unit,
-                                  isDense: true,
                                   decoration:
                                       const InputDecoration(labelText: '单位'),
                                   items: const [

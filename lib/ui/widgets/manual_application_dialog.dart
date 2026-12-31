@@ -107,9 +107,10 @@ class _ManualApplicationDialogState extends State<ManualApplicationDialog> {
     }
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Text('手动记录施肥 / 用药'),
       content: SizedBox(
-        width: 420,
+        width: double.maxFinite,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -15,18 +15,20 @@ class MetricCard extends StatelessWidget {
   final String title;
   final String value;
   final Color dotColor;
+  final double? width;
 
   const MetricCard({
     super.key,
     required this.title,
     required this.value,
     required this.dotColor,
+    this.width,
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 175,
+      width: width,
       child: Card(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),

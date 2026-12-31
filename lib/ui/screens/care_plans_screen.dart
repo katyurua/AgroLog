@@ -212,9 +212,10 @@ class CarePlansScreen extends StatelessWidget {
               : (items.isNotEmpty ? items.first.value : null);
 
           return AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             title: Text(existing == null ? '新建独立打卡方案' : '编辑打卡方案'),
             content: SizedBox(
-              width: 440,
+              width: double.maxFinite,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

@@ -54,75 +54,104 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
             ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _StatCard(
-                icon: Icons.eco,
-                label: '在管植物',
-                value: '${provider.plants.length}',
-                onTap: () => onNavigateTab?.call(2),
-              ),
-              _StatCard(
-                icon: Icons.event_repeat,
-                label: '待打卡方案',
-                value: '${duePlans.length}',
-                highlight: duePlans.isNotEmpty,
-                onTap: () => onNavigateTab?.call(1),
-              ),
-              _StatCard(
-                icon: Icons.warning_amber_rounded,
-                label: '安全期预警',
-                value: '${phiWarnings.length}',
-                highlight: phiWarnings.isNotEmpty,
-                onTap: () => onNavigateTab?.call(2),
-              ),
-              _StatCard(
-                icon: Icons.photo_camera_outlined,
-                label: '图像日志',
-                value: '${provider.photoLogs.length}',
-                onTap: () => onNavigateTab?.call(4),
-              ),
-              _StatCard(
-                icon: Icons.science_outlined,
-                label: '肥药库',
-                value:
-                    '${provider.macroFertilizers.length + provider.microFertilizers.length + provider.growthRegulators.length + provider.pesticides.length}',
-                onTap: () => onNavigateTab?.call(2),
-              ),
-              _StatCard(
-                icon: Icons.bar_chart_outlined,
-                label: '施肥统计',
-                value: '${provider.applicationLogs.length}条',
-                onTap: () => onNavigateTab?.call(3),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 600 ? 3 : 2;
+              final spacing = 8.0;
+              final cardWidth =
+                  (constraints.maxWidth - spacing * (cols - 1)) / cols;
+              return Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                children: [
+                  _StatCard(
+                    width: cardWidth,
+                    icon: Icons.eco,
+                    label: '在管植物',
+                    value: '${provider.plants.length}',
+                    onTap: () => onNavigateTab?.call(2),
+                  ),
+                  _StatCard(
+                    width: cardWidth,
+                    icon: Icons.event_repeat,
+                    label: '待打卡方案',
+                    value: '${duePlans.length}',
+                    highlight: duePlans.isNotEmpty,
+                    onTap: () => onNavigateTab?.call(1),
+                  ),
+                  _StatCard(
+                    width: cardWidth,
+                    icon: Icons.warning_amber_rounded,
+                    label: '安全期预警',
+                    value: '${phiWarnings.length}',
+                    highlight: phiWarnings.isNotEmpty,
+                    onTap: () => onNavigateTab?.call(2),
+                  ),
+                  _StatCard(
+                    width: cardWidth,
+                    icon: Icons.photo_camera_outlined,
+                    label: '图像日志',
+                    value: '${provider.photoLogs.length}',
+                    onTap: () => onNavigateTab?.call(4),
+                  ),
+                  _StatCard(
+                    width: cardWidth,
+                    icon: Icons.science_outlined,
+                    label: '肥药库',
+                    value:
+                        '${provider.macroFertilizers.length + provider.microFertilizers.length + provider.growthRegulators.length + provider.pesticides.length}',
+                    onTap: () => onNavigateTab?.call(2),
+                  ),
+                  _StatCard(
+                    width: cardWidth,
+                    icon: Icons.bar_chart_outlined,
+                    label: '施肥统计',
+                    value: '${provider.applicationLogs.length}条',
+                    onTap: () => onNavigateTab?.call(3),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Row(
             children: [
-              FilledButton.icon(
-                onPressed: provider.plants.isEmpty
-                    ? null
-                    : () => showDialog(
-                          context: context,
-                          builder: (_) => const ManualApplicationDialog(),
-                        ),
-                icon: const Icon(Icons.add_task, size: 18),
-                label: const Text('手动记录施肥 / 用药'),
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                  ),
+                  onPressed: provider.plants.isEmpty
+                      ? null
+                      : () => showDialog(
+                            context: context,
+                            builder: (_) => const ManualApplicationDialog(),
+                          ),
+                  icon: const Icon(Icons.add_task, size: 18),
+                  label: const Text(
+                    '手动记录',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
-              FilledButton.tonalIcon(
-                onPressed: provider.plants.isEmpty
-                    ? null
-                    : () => showDialog(
-                          context: context,
-                          builder: (_) => const TankMixDialog(),
-                        ),
-                icon: const Icon(Icons.science_outlined, size: 18),
-                label: const Text('混配批量记录'),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                  ),
+                  onPressed: provider.plants.isEmpty
+                      ? null
+                      : () => showDialog(
+                            context: context,
+                            builder: (_) => const TankMixDialog(),
+                          ),
+                  icon: const Icon(Icons.science_outlined, size: 18),
+                  label: const Text(
+                    '混配批量记录',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             ],
           ),
@@ -198,6 +227,7 @@ class DashboardScreen extends StatelessWidget {
 }
 
 class _StatCard extends StatelessWidget {
+  final double? width;
   final IconData icon;
   final String label;
   final String value;
@@ -205,6 +235,7 @@ class _StatCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   const _StatCard({
+    this.width,
     required this.icon,
     required this.label,
     required this.value,
@@ -216,7 +247,7 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return SizedBox(
-      width: 145,
+      width: width,
       child: Card(
         color: highlight ? cs.primaryContainer : null,
         child: InkWell(
